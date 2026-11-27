@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { ask } from "../../../lib/ask.js";
+import { ask, AskError } from "../../../lib/ask.js";
 
 export const runtime = "nodejs";
 
@@ -14,13 +13,11 @@ export async function POST(req) {
     history.every((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.length <= 4000) &&
     history.at(-1).role === "user";
   if (!ok) return Response.json({ error: "history must be [{role, content}] ending with a user message" }, { status: 400 });
-  if (!process.env.ANTHROPIC_API_KEY)
-    return Response.json({ error: "ANTHROPIC_API_KEY is not set on the server." }, { status: 503 });
   try {
     return Response.json(await ask(history));
   } catch (e) {
-    const status = e instanceof Anthropic.APIError ? e.status ?? 502 : 500;
     console.error(e);
-    return Response.json({ error: e instanceof Anthropic.APIError ? `Model API error (${e.status})` : "Something went wrong." }, { status });
+    if (e instanceof AskError) return Response.json({ error: e.status === 503 ? e.message : `Model API error (${e.status})` }, { status: e.status === 503 ? 503 : 502 });
+    return Response.json({ error: "Something went wrong." }, { status: 500 });
   }
 }

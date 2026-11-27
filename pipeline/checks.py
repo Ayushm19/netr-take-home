@@ -8,7 +8,7 @@ Writes (rebuilt every run):
                | not_measured | excluded, with the reason
   check_log    what each check found, in plain words
   brand_serp   brand x usable search: first-screen slots held, organic and sponsored apart
-  views        v_daily, v_daily_kw_city, v_stock, v_coverage
+  views        v_daily, v_daily_kw, v_daily_city, v_daily_kw_city, v_stock, v_oos_now, v_coverage
 
 Nothing here knows how the mock misbehaves. Every rule follows from the API
 contract or from what real data must look like.
@@ -25,7 +25,7 @@ ALIAS_DAY_SHARE = 0.8    # identical on this share of days -> same store under t
 DERIVED = """
 DROP TABLE IF EXISTS serp_status; DROP TABLE IF EXISTS check_log; DROP TABLE IF EXISTS brand_serp;
 DROP VIEW IF EXISTS v_daily; DROP VIEW IF EXISTS v_daily_kw_city; DROP VIEW IF EXISTS v_stock;
-DROP VIEW IF EXISTS v_coverage;
+DROP VIEW IF EXISTS v_coverage; DROP VIEW IF EXISTS v_daily_kw; DROP VIEW IF EXISTS v_daily_city; DROP VIEW IF EXISTS v_oos_now;
 CREATE TABLE serp_status(store_id TEXT, keyword TEXT, day TEXT, status TEXT, total INTEGER,
   pages_needed INTEGER, pages_ok INTEGER, reason TEXT, PRIMARY KEY(store_id, keyword, day));
 CREATE TABLE check_log(check_name TEXT, severity TEXT, message TEXT);
@@ -66,6 +66,11 @@ SHARE = """
 VIEWS = """
 CREATE VIEW v_daily AS
 SELECT brand, day, {share} FROM brand_serp WHERE organic_total > 0 GROUP BY brand, day;
+CREATE VIEW v_daily_kw AS
+SELECT brand, keyword, day, max(searches) AS monthly_searches, {share}, min(best_organic_pos) AS best_organic_pos
+FROM brand_serp WHERE organic_total > 0 GROUP BY brand, keyword, day;
+CREATE VIEW v_daily_city AS
+SELECT brand, city, day, {share} FROM brand_serp WHERE organic_total > 0 GROUP BY brand, city, day;
 CREATE VIEW v_daily_kw_city AS
 SELECT brand, keyword, city, day, max(searches) AS monthly_searches, {share},
   min(best_organic_pos) AS best_organic_pos
@@ -76,6 +81,15 @@ SELECT r.brand, r.store_id, st.name AS store_name, st.city, r.day, r.product_id,
 FROM results r JOIN serp_status ss USING(store_id, keyword, day) JOIN stores st USING(store_id)
 WHERE ss.status IN ('full', 'first_screen_only')
 GROUP BY r.brand, r.store_id, r.day, r.product_id;
+CREATE VIEW v_oos_now AS  -- products out of stock on every sighting since they were last seen in stock, still out on the latest day
+WITH s AS (SELECT *, oos_sightings = sightings AS oos FROM v_stock),
+l AS (SELECT brand, store_id, product_id, max(CASE WHEN NOT oos THEN day END) AS last_in_stock, max(day) AS last_seen
+      FROM s GROUP BY brand, store_id, product_id)
+SELECT s.brand, s.store_id, s.store_name, s.city, s.product_id, s.title, min(s.day) AS oos_since,
+  count(*) AS days_out, l.last_in_stock, max(CASE WHEN s.day = l.last_seen THEN s.keywords END) AS keywords
+FROM s JOIN l USING(brand, store_id, product_id)
+WHERE l.last_seen = (SELECT max(day) FROM serp_status) AND s.day > coalesce(l.last_in_stock, '')
+GROUP BY s.brand, s.store_id, s.product_id;
 CREATE VIEW v_coverage AS
 SELECT day, count(*) AS searches_expected,
   sum(status IN ('full', 'first_screen_only', 'empty')) AS first_screen_measured,

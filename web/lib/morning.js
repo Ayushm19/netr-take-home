@@ -76,20 +76,10 @@ export function morning() {
   }
 
   // --- stock: products of ours out of stock on every sighting, several measured days in a row, still today
-  const stockRows = all(
-    `SELECT store_id, store_name, city, product_id, title, day, sightings, oos_sightings, keywords
-     FROM v_stock WHERE brand = ? ORDER BY day DESC`, BRAND);
-  const stock = [];
-  for (const rs of Object.values(Object.groupBy(stockRows, (r) => `${r.store_id}|${r.product_id}`))) {
-    if (rs[0].day !== latest) continue;
-    let streak = 0;
-    for (const r of rs) { if (r.oos_sightings === r.sightings) streak++; else break; }
-    if (streak >= STOCK_STREAK)
-      stock.push({ store: rs[0].store_name, city: rs[0].city, product: rs[0].title, productId: rs[0].product_id,
-                   since: rs[streak - 1].day, days: streak, keywords: rs[0].keywords });
-  }
-  stock.sort((a, b) => b.days - a.days);
-  const oosYesterday = stockRows.filter((r) => r.day === latest && r.oos_sightings === r.sightings).length;
+  const stock = all(
+    `SELECT store_name store, city, title product, product_id productId, oos_since since, days_out days, keywords
+     FROM v_oos_now WHERE brand = ? AND days_out >= ? ORDER BY days_out DESC`, BRAND, STOCK_STREAK);
+  const oosYesterday = all("SELECT count(*) n FROM v_oos_now WHERE brand = ? AND days_out < ?", BRAND, STOCK_STREAK)[0].n;
 
   // --- trust
   const coverage = all("SELECT * FROM v_coverage ORDER BY day");

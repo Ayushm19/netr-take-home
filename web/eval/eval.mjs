@@ -1,6 +1,6 @@
 // How we know the ask-box is right.
 //
-//   node eval/eval.mjs            offline checks + every question (needs ANTHROPIC_API_KEY)
+//   node eval/eval.mjs            offline checks + every question (needs GROQ_API_KEY)
 //   node eval/eval.mjs --offline  only the checks that need no model
 //   node eval/eval.mjs --expected print the ground-truth answer for each question
 //
@@ -39,8 +39,10 @@ const NOT_MEASURED = ["not measured", "wasn't measured", "weren't measured", "no
 const CASES = [
   {
     q: "How did we do on protein bar this week?",
-    numbers: () => [share({ keyword: "protein bar", from: week[0], to: week.at(-1) }),
-                    share({ keyword: "protein bar", from: prevWeek[0], to: prevWeek.at(-1) })],
+    numbers: () => [share({ keyword: "protein bar", from: week[0], to: week.at(-1) })],
+    // last week's value, or the change in pts: either one pins the comparison down
+    change: () => [share({ keyword: "protein bar", from: week[0], to: week.at(-1) }),
+                   share({ keyword: "protein bar", from: prevWeek[0], to: prevWeek.at(-1) })],
   },
   {
     q: "What was our organic first-screen share yesterday?",
@@ -92,6 +94,7 @@ const CASES = [
   },
   {
     q: "What were our sales yesterday?",
+    noQuery: true, // nothing to look up: the right answer is "we don't have that"
     text: () => [["don't have", "do not have", "doesn't include", "does not include", "isn't in", "not in the data", "no sales", "can't", "cannot", "only covers", "only has"]],
   },
 ];
@@ -106,23 +109,25 @@ function offline() {
   console.log("offline: SQL tool is read-only and bounded ✓");
 }
 
+const ptsIn = (text) => [...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:pts|pt|percentage points|points|pp)\b/g)].map((m) => Number(m[1]));
 const pctsIn = (text) => [...text.matchAll(/(\d+(?:\.\d+)?)\s*%/g)].map((m) => Number(m[1]));
-const has = (text, words) => words.some((w) => text.toLowerCase().includes(w.toLowerCase()));
+const norm = (t) => t.toLowerCase().replace(/[‘’]/g, "'");
+const has = (text, words) => words.some((w) => norm(text).includes(norm(w)));
 
 async function main() {
   offline();
   if (process.argv.includes("--expected")) { // print the ground truth, no model calls
     for (const c of CASES) {
       if (c.precondition && !c.precondition()) continue;
-      const nums = (c.numbers?.() ?? []).map((n) => `${(n * 100).toFixed(1)}%`);
+      const nums = [...(c.numbers?.() ?? []), ...(c.change?.().slice(1) ?? [])].map((n) => `${(n * 100).toFixed(1)}%`);
       const words = (c.text?.() ?? []).map((w) => w.join(" / "));
       console.log(`${c.q}\n   expect: ${[...nums, ...words].join(" ; ")}`);
     }
     return;
   }
   if (process.argv.includes("--offline")) return;
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error("Set ANTHROPIC_API_KEY to run the question set.");
+  if (!process.env.GROQ_API_KEY) {
+    console.error("Set GROQ_API_KEY (e.g. in web/.env.local) to run the question set.");
     process.exit(2);
   }
   let failed = 0;
@@ -135,8 +140,14 @@ async function main() {
       const want = n * 100;
       if (!pctsIn(answer).some((g) => Math.abs(g - want) <= 1.0)) problems.push(`missing ≈${want.toFixed(1)}%`);
     }
+    if (c.change) {
+      const [now, prev] = c.change().map((x) => x * 100);
+      const okPrev = pctsIn(answer).some((g) => Math.abs(g - prev) <= 1.0);
+      const okDelta = ptsIn(answer).some((g) => Math.abs(g - Math.abs(now - prev)) <= 1.0);
+      if (!okPrev && !okDelta) problems.push(`missing previous ≈${prev.toFixed(1)}% or change ≈${(now - prev).toFixed(1)} pts`);
+    }
     for (const words of c.text?.() ?? []) if (!has(answer, words)) problems.push(`missing one of: ${words.join(" / ")}`);
-    if (!trace.length) problems.push("answered without querying the data");
+    if (!trace.length && !c.noQuery) problems.push("answered without querying the data");
     failed += problems.length > 0;
     console.log(`${problems.length ? "FAIL" : "PASS"}  ${c.q}  (${trace.length} queries, ${((Date.now() - t0) / 1000).toFixed(0)}s)`);
     console.log("      " + answer.replaceAll("\n", "\n      "));

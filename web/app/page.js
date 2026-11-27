@@ -71,7 +71,7 @@ export default function Page() {
         <div className="card kpi">
           <div className="kpi-label">Out of stock, {RECENT_DAYS}+ days running</div>
           <div className={`kpi-value ${m.stock.length ? "down" : ""}`}>{m.stock.length}</div>
-          <div className="muted small">store × product pairs still out today. {m.oosYesterday} more were out on {day(m.latest)} only, which is usually noise.</div>
+          <div className="muted small">store × product pairs still out today. {m.oosYesterday} more have been out 1–2 days, which is usually noise.</div>
         </div>
       </section>
 
