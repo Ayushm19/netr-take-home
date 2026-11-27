@@ -59,6 +59,8 @@ SHARE = """
   sum(searches * 1.0 * organic_slots / organic_total) / sum(searches) AS organic_share,
   sum(CASE WHEN sponsored_total > 0 THEN searches * 1.0 * sponsored_slots / sponsored_total END)
     / sum(CASE WHEN sponsored_total > 0 THEN searches END) AS sponsored_share,
+  -- all first-screen slots together: only for ranking "who took my slots", never shown as one number
+  sum(searches * 1.0 * (organic_slots + sponsored_slots) / (organic_total + sponsored_total)) / sum(searches) AS slot_share,
   count(*) AS searches_measured"""
 
 VIEWS = """

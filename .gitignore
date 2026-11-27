@@ -5,3 +5,5 @@ node_modules/
 *.db
 *.db-*
 .env*
+web/node_modules/
+web/.next/
