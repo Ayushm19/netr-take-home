@@ -11,8 +11,9 @@ Calls the same two endpoints the zepto.com web app calls (found by watching its 
 
 Session: Zepto sits behind AWS WAF, which only serves clients that have passed its JavaScript check
 in a real browser. Two ways to get one:
-  --browser   the crawler opens zepto.com in your installed Chrome (pip install playwright), lets the
-              page load like any visitor's, and keeps the cookies Chrome is given. When Zepto asks
+  --browser   the crawler opens zepto.com in a Chrome window (your installed Chrome, via
+              pip install playwright), lets the page load like any visitor's, and keeps the cookies
+              Chrome is given. The window is visible: Zepto refused headless Chrome when tested. When Zepto asks
               again (~every 5 minutes) it does that again. Unmodified Chrome only: no stealth, no
               faked fingerprints, no CAPTCHA solving. A CAPTCHA stops the crawl.
   by hand     in your own browser's DevTools console on zepto.com run
@@ -68,8 +69,12 @@ def browser_session(path, headed=False):
                 browser.close()
                 raise Challenged("Zepto is showing a CAPTCHA: that needs a person, so the crawler stops here")
             if "aws-waf-token" in jar and not reloaded:  # check passed; load the real page for the app cookies
-                page.goto("https://www.zepto.com/", wait_until="networkidle", timeout=60_000)
                 reloaded = True
+                try:
+                    page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
+                except Exception as e:  # an error status with no body: WAF refused this browser
+                    browser.close()
+                    raise Challenged(f"Zepto refused the page after its check ({str(e).splitlines()[0]})")
             page.wait_for_timeout(1000)
         ua = page.evaluate("navigator.userAgent")
         browser.close()
@@ -85,9 +90,10 @@ class Zepto:
 
     def __init__(self, session_file, delay, browser=False, headed=False):
         self.file, self.delay, self.last = Path(session_file), delay, 0.0
-        self.browser, self.headed, self.renewals = browser, headed, 0
+        self.browser, self.headed, self.renewals, self.fresh = browser, headed, 0, False
         if browser and not self.file.exists():
             browser_session(self.file, headed)
+            self.fresh = True
         self.load()
 
     def load(self):
@@ -96,12 +102,15 @@ class Zepto:
         self.ua = s["ua"]
 
     def challenged(self, why):
-        """Zepto wants its check run again: get a fresh session from Chrome if allowed, else stop."""
-        if not self.browser or self.renewals >= self.MAX_RENEWALS:
-            raise Challenged(why)
+        """Zepto wants its check run again: get a fresh session from Chrome if allowed, else stop.
+        A session refused on its very first request means Zepto is refusing the browser itself:
+        stop rather than keep relaunching Chrome at it."""
+        if not self.browser or self.renewals >= self.MAX_RENEWALS or self.fresh:
+            raise Challenged(why + (" on a brand-new browser session" if self.fresh else ""))
         self.renewals += 1
         print(f"  challenged ({why}); getting a fresh session from Chrome", file=sys.stderr)
         browser_session(self.file, self.headed)
+        self.fresh = True
         self.load()
 
     def headers(self, jar, extra):
@@ -128,6 +137,7 @@ class Zepto:
                     if r.status == 202 or r.headers.get("x-amzn-waf-action"):
                         self.challenged(f"{r.status} {r.headers.get('x-amzn-waf-action')}")
                         continue
+                    self.fresh = False  # this session works
                     return json.loads(r.read())
             except urllib.error.HTTPError as e:
                 if e.headers.get("x-amzn-waf-action") or e.code in (403, 405):
@@ -222,7 +232,7 @@ def rows_of(body, locality, keyword, page, crawled_at, offset):
 
 
 def crawl(args, raw):
-    z = Zepto(args.session, args.delay, browser=args.browser, headed=args.headed)
+    z = Zepto(args.session, args.delay, browser=args.browser, headed=not args.headless)
     for locality, lat, lng in LOCALITIES:
         slug = locality.split(",")[0].split(" (")[0].lower().replace(" ", "_")
         store, svc = z.store_for(lat, lng)
@@ -306,7 +316,7 @@ def main():
     ap.add_argument("--max-pages", type=int, default=3, help="each page is 30 rank slots (7 = all 200); 3 fits one ~5 min session")
     ap.add_argument("--csv-only", action="store_true")
     ap.add_argument("--browser", action="store_true", help="get (and renew) the session by opening zepto.com in your installed Chrome")
-    ap.add_argument("--headed", action="store_true", help="with --browser: show the Chrome window")
+    ap.add_argument("--headless", action="store_true", help="with --browser: hide the Chrome window (Zepto refused headless Chrome on 27 Nov 2026)")
     ap.add_argument("--out", default=HERE / "zepto_search.csv")
     args = ap.parse_args()
     raw = HERE / "raw" / args.day

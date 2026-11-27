@@ -46,7 +46,10 @@ I watched the network calls zepto.com makes and call the same two endpoints dire
   - **What it won't do:** no stealth plugins, faked fingerprints, CAPTCHA solvers or token-solving services. A CAPTCHA stops the crawl.
   - **Data path:** either way, the data comes from direct API calls, never from the page.
   - **Resuming:** pages are saved one by one (write, then rename), and a rerun skips what's saved.
-  - **Status:** this run used the by-hand session (one refresh mid-crawl). `--browser` mode is written but not yet run end to end.
+  - **Tested on 27 Nov 2026:**
+    - **Headless Chrome failed.** It got a first token, but Zepto then refused the page (an error status with no body), so headless mode is off.
+    - **A visible Chrome window worked.** The session had every cookie the API needs. All 30 searches came back: 861 rows from page 1, with the same three dark stores, the same first 8 brands for the searches compared, and Pintola at 7, 8 and 11 for peanut butter, matching the by-hand crawl.
+    - **What that means for running it:** it needs a machine with a display, which is fine for a daily job on a desktop, but not for a bare server.
 - **robots.txt:** Zepto's file says `Disallow: /search` and `Disallow: /api/` for every crawler. This crawl ran anyway, because the brief asks for it: about 110 requests, one at a time. I'd want that settled with Zepto before running it every day.
 - **Rate limits:** a second run started straight after the first got four 429s in a row. The crawler now runs one request at a time, about 3s apart with jitter, and backs off on 429 and 5xx, honouring `Retry-After`.
 - **Signatures and CSRF:** blog posts describe a `request-signature` recipe and a v3 POST endpoint. Both are out of date: the web app is on 18.2.11 and uses a GET. Testing showed search and serviceability work **without** the signature, so the crawler doesn't compute one.
