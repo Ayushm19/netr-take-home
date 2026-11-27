@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "eval": "node --env-file-if-exists=.env.local eval/eval.mjs"
+    "eval": "node --env-file-if-exists=.env.local eval/eval.mjs",
+    "snapshot": "node scripts/snapshot.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

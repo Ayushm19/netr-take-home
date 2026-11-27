@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { all, BRAND } from "../lib/db.js";
+import { all, BRAND, hasData } from "../lib/db.js";
+import Empty from "./Empty.js";
 import { morning } from "../lib/morning.js";
 import { zepto } from "../lib/zepto.js";
 import Nav from "./Nav.js";
@@ -21,6 +22,7 @@ const STATUS = [ // how each search is shown, in the order they stack
 const QUESTIONS = ["Who took our slots on protein bar?", "How did we do in Pune this week?", "What's out of stock at Whitefield?", "Why did energy bar drop?"];
 
 export default function Home() {
+  if (!hasData()) return <Empty active="home" />;
   const m = morning();
   const [shape] = all("SELECT count(DISTINCT store_id) stores, count(DISTINCT keyword) keywords, count(DISTINCT day) days FROM serp_status");
   const byDay = Object.groupBy(all("SELECT day, status, count(*) n FROM serp_status GROUP BY 1, 2 ORDER BY 1"), (r) => r.day);

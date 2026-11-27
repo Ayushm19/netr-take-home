@@ -1,4 +1,4 @@
-data/
+/data/
 __pycache__/
 node_modules/
 .next/
@@ -9,3 +9,4 @@ web/node_modules/
 web/.next/
 zepto/session.json
 zepto/raw/
+!web/data/snapshot.db

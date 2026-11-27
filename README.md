@@ -23,7 +23,13 @@ npm run dev                                # http://localhost:3000/report is the
   - The checks, the page and the ask-box all read from it, and only from it.
   - It isn't committed. You build it by running the crawler, and a committed copy would make the kill-and-restart test meaningless, because there'd be nothing left to fetch.
 
-- **Kill and restart:** stop `crawl.py` at any point (Ctrl-C or kill -9) and run it again. It prints `N pages already stored` and fetches only what's missing. Then rerun `checks.py`.
+- **Kill and restart, from the terminal:** stop `crawl.py` at any point (Ctrl-C or kill -9) and run it again. It prints `N pages already stored` and fetches only what's missing. Then rerun `checks.py`.
+- **Kill and restart, from the page:** the crawler panel at the top of `/report` does the same. It's also what you see on a fresh clone, before there's any data.
+  - **Start crawl / Resume crawl:** runs `pipeline/run.py`, which is `crawl.py` then `checks.py`.
+  - **Kill crawler:** a hard kill, like kill -9, so nothing gets a chance to save.
+  - **Start over:** empties the database.
+  - **The panel shows** live progress and the crawler's own log. After a kill, the next run's first line reads `pass 1: … (N pages already stored)`.
+  - **Tested:** killed at 216 pages; the resumed run fetched 2,206 pages and skipped the 216 it already had.
 - **Tests:** `python -m unittest discover tests -v` (12 tests, about 3.5 min). They start their own mocks on free ports.
 - **Ask-box eval:** `cd web && npm run eval` runs 9 questions with known answers (`--offline` runs only the checks that need no model; `--expected` prints the answers it compares against).
 - **Model (bring your own key):**

@@ -10,19 +10,19 @@ export function todo(m) {
   const out = [];
   for (const items of Object.values(Object.groupBy(m.stock, (s) => s.productId))) {
     const s = items[0];
-    out.push({ tone: "down", icon: "!", title: `Restock ${s.product}`,
+    out.push({ tab: "stock", tone: "down", icon: "!", title: `Restock ${s.product}`,
       text: `Out at ${items.map((x) => x.store).join(" and ")} for ${s.days} days, while still ranking on ${s.keywords.replaceAll(",", ", ")}.` });
   }
   for (const d of m.losses.slice(0, 3)) {
     const r = d.rival;
     if (r && r.sponsoredNow - (r.sponsoredBase ?? 0) > 0.1)
-      out.push({ tone: "rented", icon: "₹", title: `Defend “${d.keyword}” in ${d.city}`,
+      out.push({ tab: "losses", tone: "rented", icon: "₹", title: `Defend “${d.keyword}” in ${d.city}`,
         text: `${r.brand} now buys ${pct(r.sponsoredNow)} of the ad slots (was ${pct(r.sponsoredBase ?? 0)}). Our organic is down ${absPts(d.delta)}.` });
     else if (d.stores.some((s) => s.oosRecent))
-      out.push({ tone: "down", icon: "↓", title: `Check stock behind “${d.keyword}” in ${d.city}`,
+      out.push({ tab: "stock", tone: "down", icon: "↓", title: `Check stock behind “${d.keyword}” in ${d.city}`,
         text: `Down ${absPts(d.delta)}; out-of-stock slots at ${d.stores.filter((s) => s.oosRecent).map((s) => s.name).join(", ")}.` });
     else
-      out.push({ tone: "plain", icon: "→", title: `Watch “${d.keyword}” in ${d.city}`,
+      out.push({ tab: "losses", tone: "plain", icon: "→", title: `Watch “${d.keyword}” in ${d.city}`,
         text: `Organic down ${absPts(d.delta)}${r ? `; ${r.brand} gained the most first-screen slots` : ""}.` });
   }
   return out.slice(0, 4);
