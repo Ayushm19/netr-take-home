@@ -1,0 +1,46 @@
+{
+ "serviceable": true,
+ "addressesData": null,
+ "stores": [
+  {
+   "serviceable": true,
+   "storeId": "99949ff5-2335-4704-bbdf-b8f86a90c811",
+   "storeConstruct": "PRIMARY_STORE",
+   "isNightlyStore": false,
+   "cost": 1001.8944676067383,
+   "fulfilmentCost": 3005.6834028202147,
+   "geofence_area": null
+  },
+  {
+   "serviceable": true,
+   "storeId": "07a6d7c0-aea9-434c-846e-9308e495db6a",
+   "storeConstruct": "SECONDARY_STORE",
+   "isNightlyStore": false,
+   "cost": 12287.405512446347,
+   "fulfilmentCost": 20586.649612017125,
+   "geofence_area": null
+  },
+  {
+   "serviceable": true,
+   "storeId": "3123bc8b-6f8b-4eab-828e-5715162320e5",
+   "storeConstruct": "TERTIARY_STORE",
+   "isNightlyStore": false,
+   "cost": 12079.815484797808,
+   "fulfilmentCost": 19134.302460139825,
+   "geofence_area": null
+  },
+  {
+   "serviceable": true,
+   "storeId": "779c2c0e-a826-463f-8019-78b46a6e6498",
+   "storeConstruct": "TERTIARY_STORE",
+   "isNightlyStore": false,
+   "cost": 12288.659294751898,
+   "fulfilmentCost": 21055.66551171746,
+   "geofence_area": null
+  }
+ ],
+ "regionCoordinates": null,
+ "primary_store_meta": {
+  "eta_delta_threshold_in_mins": 25
+ }
+}
