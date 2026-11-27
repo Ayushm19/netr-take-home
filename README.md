@@ -100,7 +100,7 @@ All of these are decided from the data, not from the mock's config:
   - Manrope with an italic Instrument Serif accent, mono labels, and fixed-width figures for every number.
   - Colour carries meaning: green for owned, amber for rented, red only for losses, and grey shades for rivals.
   - **The navbar** is full-width and borderless at the top, and tightens into a blurred pill once you scroll.
-  - **The theme** is switched by pulling a cord. Dark mode (the default) has a lamp: "pull for the lights". Light mode has a roller blind: "pull the blinds". Each cord can be dragged, clicked or pressed with Enter. The theme is set before first paint, so there's no flash.
+  - **The theme** is a pendant lamp in the corner. Dark mode (the default) has the bulb off: "pull for the lights". In light mode the bulb glows and lights the page: "pull to switch off". The cord can be dragged, clicked or pressed with Enter. The theme is set before first paint, so there's no flash.
   - **The footer** is always dark, with a shelf price-tag showing today's organic share swinging over the wordmark.
   - Every interaction works by keyboard. Reduced motion is respected. Tables scroll sideways on a phone instead of crushing their columns.
   - No UI, chart or animation libraries: plain React, SVG and CSS.
