@@ -23,7 +23,7 @@ Zepto sits behind AWS WAF, and a request from code is challenged until a real br
 
 ## What I ran into
 
-- **Bot check:** handled with sessions, as above. A session lasts about 5 minutes and is renewed when challenged. There are no stealth tricks or CAPTCHA solving, and headless Chrome is refused.
+- **Bot check:** handled with sessions, as above. A session lasts about 5 minutes and is renewed when challenged. Chrome opens off-screen, so nothing pops up. There are no stealth tricks or CAPTCHA solving, and headless Chrome is refused.
 - **Rate limits:** one request every ~3s, honouring `Retry-After`.
 - **Request signatures:** blog posts say they're needed; testing showed they aren't.
 - **Location:** Koramangala's store changed during the day, so the store is resolved on every run.

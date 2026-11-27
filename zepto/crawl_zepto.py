@@ -13,7 +13,7 @@ Session: Zepto sits behind AWS WAF, which only serves clients that have passed i
 in a real browser. Two ways to get one:
   --browser   the crawler opens zepto.com in a Chrome window (your installed Chrome, via
               pip install playwright), lets the page load like any visitor's, and keeps the cookies
-              Chrome is given. The window is visible: Zepto refused headless Chrome when tested. When Zepto asks
+              Chrome is given. Chrome opens off-screen (headless Chrome is refused by Zepto). When Zepto asks
               again (~every 5 minutes) it does that again. Unmodified Chrome only: no stealth, no
               faked fingerprints, no CAPTCHA solving. A CAPTCHA stops the crawl.
   by hand     in your own browser's DevTools console on zepto.com run
@@ -45,7 +45,7 @@ class Challenged(Exception):
     """Zepto's bot check wants a browser again: the session is no longer good."""
 
 
-def browser_session(path, headed=False):
+def browser_session(path, show=False):
     """Get a session the way any shopper does: open zepto.com in the Chrome already installed here and
     let the page load. Chrome runs Zepto's own JavaScript check and is given its cookies; we save them.
     Unmodified Chrome only: no stealth patches, no faked fingerprint, no CAPTCHA or token solvers.
@@ -56,7 +56,10 @@ def browser_session(path, headed=False):
         sys.exit("--browser needs Playwright: pip install playwright  (it drives your installed Chrome; no download)")
     need = {"aws-waf-token", "XSRF-TOKEN", "csrfSecret", "device_id", "session_id"}
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome", headless=not headed)
+        # A normal (not headless) Chrome: Zepto refuses headless Chrome. Unless asked to show it, the
+        # window opens off-screen so nothing pops up; what Zepto sees is the same Chrome either way.
+        browser = p.chromium.launch(channel="chrome", headless=False,
+                                    args=[] if show else ["--window-position=-32000,-32000"])
         ctx = browser.new_context()
         page = ctx.new_page()
         page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
@@ -88,11 +91,11 @@ def browser_session(path, headed=False):
 class Zepto:
     MAX_RENEWALS = 8  # a session lasts ~5 minutes; a full crawl needs a few
 
-    def __init__(self, session_file, delay, browser=False, headed=False):
+    def __init__(self, session_file, delay, browser=False, show=False):
         self.file, self.delay, self.last = Path(session_file), delay, 0.0
-        self.browser, self.headed, self.renewals, self.fresh = browser, headed, 0, False
+        self.browser, self.show, self.renewals, self.fresh = browser, show, 0, False
         if browser and not self.file.exists():
-            browser_session(self.file, headed)
+            browser_session(self.file, show)
             self.fresh = True
         self.load()
 
@@ -109,7 +112,7 @@ class Zepto:
             raise Challenged(why + (" on a brand-new browser session" if self.fresh else ""))
         self.renewals += 1
         print(f"  challenged ({why}); getting a fresh session from Chrome", file=sys.stderr)
-        browser_session(self.file, self.headed)
+        browser_session(self.file, self.show)
         self.fresh = True
         self.load()
 
@@ -232,7 +235,7 @@ def rows_of(body, locality, keyword, page, crawled_at, offset):
 
 
 def crawl(args, raw):
-    z = Zepto(args.session, args.delay, browser=args.browser, headed=not args.headless)
+    z = Zepto(args.session, args.delay, browser=args.browser, show=args.show_browser)
     for locality, lat, lng in LOCALITIES:
         slug = locality.split(",")[0].split(" (")[0].lower().replace(" ", "_")
         store, svc = z.store_for(lat, lng)
@@ -316,7 +319,7 @@ def main():
     ap.add_argument("--max-pages", type=int, default=3, help="each page is 30 rank slots (7 = all 200); 3 fits one ~5 min session")
     ap.add_argument("--csv-only", action="store_true")
     ap.add_argument("--browser", action="store_true", help="get (and renew) the session by opening zepto.com in your installed Chrome")
-    ap.add_argument("--headless", action="store_true", help="with --browser: hide the Chrome window (Zepto refused headless Chrome on 27 Nov 2026)")
+    ap.add_argument("--show-browser", action="store_true", help="with --browser: show the Chrome window instead of opening it off-screen")
     ap.add_argument("--out", default=HERE / "zepto_search.csv")
     args = ap.parse_args()
     raw = HERE / "raw" / args.day
