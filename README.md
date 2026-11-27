@@ -13,7 +13,7 @@ python pipeline/crawl.py                   # terminal 2: crawl all 14 days into 
 python pipeline/checks.py                  # decide what can be trusted; build the tables the page reads
 cd web && npm install
 echo GROQ_API_KEY=gsk_... > .env.local     # the ask-box's model key, read from the environment
-npm run dev                                # http://localhost:3000
+npm run dev                                # http://localhost:3000 (home) and /report (the morning page)
 ```
 
 - **Kill and restart:** stop `crawl.py` at any point (Ctrl-C or kill -9) and run it again. It prints `N pages already stored` and fetches only what's missing. Then rerun `checks.py`.
@@ -82,15 +82,26 @@ All of these are decided from the data, not from the mock's config:
 - A window is the average of its daily values, so a day with less coverage doesn't skew it.
 - "Who took my slots" ranks competitors by organic and sponsored slots together, because the Bengaluru protein-bar loss was Brawn buying every ad slot. That combined number is never shown as a visibility figure.
 
-**Morning page** ([web/app/page.js](web/app/page.js)): built for a 30-second read.
-- **Top:** a three-sentence headline.
-  - *Organic first-screen share is 33.5% (last 3 days), down 2.8 pts vs the 7 days before.*
-  - *Biggest loss: "protein bar" in Bengaluru, down 11.9 pts organic. Brawn took 100.0% of the ad slots (was 28.6%) there.*
-  - *Peakfuel Chocolate Protein Bar Small has been out of stock at Whitefield and Jayanagar for 4 days.*
-- **Cards:** owned and rented trend cards, and a count of stock-outs lasting 3 or more days.
-- **Where we lost ground:** losses ranked by how much of the overall drop each keyword × city explains, with the worst stores and their stock beside each one.
-- **Further down:** competitors, and data quality (what was and wasn't measured, by day).
-- **Gaps stay gaps:** the trend lines break on unmeasured days instead of dropping to 0.
+**The web app** ([web/app/](web/app/)) has two pages, and every number on them is read from the database (or the Zepto CSV) when the page loads.
+
+- **`/report`, the morning page** ([report/page.js](web/app/report/page.js)), built for a 30-second read:
+  - **This morning's findings** are a swipe deck of five cards: owned share, rented share, the biggest loss and who took it, stock-outs, and what was measured. Each card names the view its number came from.
+  - **The ask-box** sits beside the deck: read, then ask.
+  - **Where we lost ground:** losses ranked by how much of the overall drop each keyword × city explains, with the worst stores and their stock alongside.
+  - **Further down:** stock-outs, competitors, and data quality (what was and wasn't measured, by day).
+  - **Gaps stay gaps:** the trend lines break on unmeasured days instead of dropping to 0.
+- **`/`, the home page:** what the product is, shown with its own live data:
+  - the same deck, plus the three-sentence headline;
+  - the pipeline, with real counts at each step;
+  - the ask-box's kind of query, run live;
+  - a coverage chart where "not measured" is visibly a gap;
+  - Pintola's positions from the Part 1 Zepto crawl.
+- **Design:**
+  - Manrope with an italic Instrument Serif accent, mono labels, and fixed-width figures for every number.
+  - Colour carries meaning: green for owned, amber for rented, red only for losses.
+  - Light and dark themes are switched by a pull-cord lamp in the corner. It's a real button: drag it, click it, or press Enter. The theme is set before first paint, so there's no flash.
+  - Every interaction works by keyboard. Reduced motion is respected. Tables scroll sideways on a phone instead of crushing their columns.
+  - No UI or animation libraries: the deck, the lamp and the charts are plain React and SVG.
 
 **Ask-box** ([web/lib/ask.js](web/lib/ask.js))
 - **Every number comes from a query.** The model can't state a number it didn't get from a SQL query.

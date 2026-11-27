@@ -44,6 +44,7 @@ I watched the network calls zepto.com makes and call the same two endpoints dire
   - I didn't try to defeat it. The crawler uses a session copied from a normal browser visit (`session.json`: the cookies and the user agent).
   - When challenged, it stops and says so instead of retrying.
   - A session lasted about 5 minutes. Pages are saved one by one (write, then rename), and a rerun skips what's saved. One refresh mid-crawl cost nothing.
+- **robots.txt:** Zepto's file says `Disallow: /search` and `Disallow: /api/` for every crawler. This crawl ran anyway, because the brief asks for it: about 110 requests, one at a time. I'd want that settled with Zepto before running it every day.
 - **Rate limits:** a second run started straight after the first got four 429s in a row. The crawler now runs one request at a time, about 3s apart with jitter, and backs off on 429 and 5xx, honouring `Retry-After`.
 - **Signatures and CSRF:** blog posts describe a `request-signature` recipe and a v3 POST endpoint. Both are out of date: the web app is on 18.2.11 and uses a GET. Testing showed search and serviceability work **without** the signature, so the crawler doesn't compute one.
 - **Location:** the store for the same Koramangala point changed between the morning and the afternoon (`5ec071fd…` → `796c71f3…`). The crawler resolves the store on every run and records it on each row.
