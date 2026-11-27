@@ -37,8 +37,8 @@ LOCALITIES = [
 ]
 KEYWORDS = ["protein bar", "peanut butter", "greek yogurt", "cold coffee", "energy drink",
             "dark chocolate", "muesli", "ice cream", "chips", "paneer"]
-COLUMNS = ["locality", "keyword", "position", "product", "brand", "sponsored", "price", "in_stock",
-           "units_available", "store_id", "crawled_at", "mrp", "pack_size", "product_id", "zepto_position"]
+COLUMNS = ["locality", "keyword", "position", "product", "brand", "sponsored", "price", "in stock",
+           "units available", "store_id", "crawled_at", "mrp", "pack_size", "product_id", "zepto_position"]
 
 
 class Challenged(Exception):
@@ -218,8 +218,8 @@ def rows_of(body, locality, keyword, page, crawled_at, offset):
             "product": pr["product"]["name"], "brand": pr["product"].get("brand") or "",
             "sponsored": "yes" if sponsored else "no",
             "price": f"{price / 100:.2f}" if price is not None else "",
-            "in_stock": "no" if pr.get("outOfStock") else "yes",
-            "units_available": pr.get("availableQuantity", ""),
+            "in stock": "no" if pr.get("outOfStock") else "yes",
+            "units available": pr.get("availableQuantity", ""),
             "store_id": pr.get("storeId", ""), "crawled_at": crawled_at,
             "mrp": f"{pr['mrp'] / 100:.2f}" if pr.get("mrp") is not None else "",
             "pack_size": (pr.get("productVariant") or {}).get("formattedPacksize", ""),

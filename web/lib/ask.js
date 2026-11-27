@@ -5,7 +5,8 @@ import { all, BRAND } from "./db.js";
 // Any OpenAI-compatible endpoint works; defaults to Groq. Keys come only from the environment.
 const BASE_URL = process.env.ASK_BASE_URL || "https://api.groq.com/openai/v1";
 const MODEL = process.env.ASK_MODEL || "openai/gpt-oss-120b";
-const KEYS = [process.env.GROQ_API_KEY, process.env.GROQ_FALLBACK_API_KEY].filter(Boolean);
+// ASK_API_KEY for any provider; the GROQ_* names are what this repo ships with. Tried in order.
+const KEYS = [process.env.ASK_API_KEY, process.env.GROQ_API_KEY, process.env.GROQ_FALLBACK_API_KEY].filter(Boolean);
 const MAX_ROWS = 40; // small: free-tier Groq caps a whole request at ~8k tokens
 const MAX_STEPS = 12;
 
@@ -94,7 +95,8 @@ export async function ask(history) {
                     ...history.map((m) => ({ role: m.role, content: String(m.content) }))];
   const trace = [];
   for (let step = 0; step < MAX_STEPS; step++) {
-    const msg = await chat({ model: MODEL, messages, tools: [TOOL], tool_choice: "auto", reasoning_effort: "medium", temperature: 0 });
+    const msg = await chat({ model: MODEL, messages, tools: [TOOL], tool_choice: "auto", temperature: 0,
+      ...(MODEL.includes("gpt-oss") ? { reasoning_effort: "medium" } : {}) }); // gpt-oss only; others may reject it
     const calls = msg.tool_calls || [];
     if (!calls.length) return { answer: (msg.content || "").replaceAll("**", "").trim() || "I couldn't produce an answer.", trace };
     messages.push({ role: "assistant", content: msg.content || "", tool_calls: calls });
@@ -116,7 +118,7 @@ export class AskError extends Error {
 // OpenAI-compatible chat call. Tries each key in turn: a rate-limited, revoked or failing key falls
 // through to the next one; a bad request (our fault) does not.
 async function chat(body) {
-  if (!KEYS.length) throw new AskError(503, "No model key set: put GROQ_API_KEY in web/.env.local.");
+  if (!KEYS.length) throw new AskError(503, "No model key set: put ASK_API_KEY (or GROQ_API_KEY) in web/.env.local.");
   let last;
   for (let round = 0; round < 4; round++) {
     for (const key of KEYS) {

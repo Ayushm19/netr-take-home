@@ -126,8 +126,8 @@ async function main() {
     return;
   }
   if (process.argv.includes("--offline")) return;
-  if (!process.env.GROQ_API_KEY) {
-    console.error("Set GROQ_API_KEY (e.g. in web/.env.local) to run the question set.");
+  if (!process.env.ASK_API_KEY && !process.env.GROQ_API_KEY) {
+    console.error("Set ASK_API_KEY or GROQ_API_KEY (e.g. in web/.env.local) to run the question set.");
     process.exit(2);
   }
   let failed = 0;

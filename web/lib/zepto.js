@@ -31,13 +31,13 @@ export function zepto(brand = "Pintola") {
     const cell = ((byKw[r.keyword] ??= {})[short(r.locality)] ??= { best: Infinity, firstScreen: 0, units: 0 });
     const p = Number(r.position);
     cell.best = Math.min(cell.best, p);
-    if (p <= 8) { cell.firstScreen++; cell.units += Number(r.units_available) || 0; }
+    if (p <= 8) { cell.firstScreen++; cell.units += Number(r["units available"]) || 0; }
   }
   return {
     brand, rows: rows.length, localities, keywords,
     stores: new Set(rows.map((r) => r.store_id)).size,
     crawledAt: rows.map((r) => r.crawled_at).sort()[0],
-    outOfStock: rows.filter((r) => r.in_stock === "no").length,
+    outOfStock: rows.filter((r) => r["in stock"] === "no").length,
     sponsored: rows.filter((r) => r.sponsored === "yes").length,
     table: Object.entries(byKw).sort(([, a], [, b]) => Math.min(...Object.values(a).map((c) => c.best)) - Math.min(...Object.values(b).map((c) => c.best))),
   };

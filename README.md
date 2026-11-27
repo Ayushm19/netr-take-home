@@ -1,6 +1,6 @@
 # Netr take-home: QuickShelf pipeline + Zepto crawl
 
-- **Part 1 (Zepto):** [`zepto/`](zepto/). The CSV, the crawler, sample raw responses, and the half-page write-up are in [`zepto/README.md`](zepto/README.md). Run it with `python zepto/crawl_zepto.py --browser` (needs `pip install playwright` and Chrome installed), or with a session pasted by hand.
+- **Part 1 (Zepto):** [`zepto/`](zepto/). The CSV, the crawler, sample raw responses, and the half-page write-up are in [`zepto/README.md`](zepto/README.md). Every result comes from direct calls to Zepto's own API. A browser is used only to obtain the session cookie that Zepto's bot check issues: either your own browser (paste it once) or `--browser`, where the crawler opens Chrome itself.
 - **Part 2 (QuickShelf, brand Peakfuel):** a crawler, SQLite storage, checks, a Next.js morning page, and an ask-box.
 
 ## How to run Part 2
@@ -13,15 +13,23 @@ python pipeline/crawl.py                   # terminal 2: crawl all 14 days into 
 python pipeline/checks.py                  # decide what can be trusted; build the tables the page reads
 cd web && npm install
 echo GROQ_API_KEY=gsk_... > .env.local     # the ask-box's model key, read from the environment
-npm run dev                                # http://localhost:3000 (home) and /report (the morning page)
+npm run dev                                # http://localhost:3000/report is the morning page
 ```
+
+`/report` is "the one page" the brief asks for. `/` is a short overview of the product, built from the same live data.
+
+- **Storage:** SQLite at `data/quickshelf.db`.
+  - `crawl.py` creates it and writes every page there: the raw body, the parsed rows and a status.
+  - The checks, the page and the ask-box all read from it, and only from it.
+  - It isn't committed. You build it by running the crawler, and a committed copy would make the kill-and-restart test meaningless, because there'd be nothing left to fetch.
 
 - **Kill and restart:** stop `crawl.py` at any point (Ctrl-C or kill -9) and run it again. It prints `N pages already stored` and fetches only what's missing. Then rerun `checks.py`.
 - **Tests:** `python -m unittest discover tests -v` (12 tests, about 3.5 min). They start their own mocks on free ports.
 - **Ask-box eval:** `cd web && npm run eval` runs 9 questions with known answers (`--offline` runs only the checks that need no model; `--expected` prints the answers it compares against).
-- **Model:**
-  - It uses any OpenAI-compatible endpoint. The default is Groq with `openai/gpt-oss-120b`.
-  - Override with `ASK_BASE_URL` and `ASK_MODEL`.
+- **Model (bring your own key):**
+  - The ask-box talks to any OpenAI-compatible chat API. The key always comes from the environment.
+  - The default is Groq with `openai/gpt-oss-120b`: `GROQ_API_KEY=...`.
+  - Another provider: set `ASK_API_KEY`, `ASK_BASE_URL` and `ASK_MODEL`. For example `ASK_BASE_URL=https://api.openai.com/v1` and an OpenAI model. Only Groq has been tested here.
   - `GROQ_FALLBACK_API_KEY` is optional. A second key is tried when the first is rate-limited or rejected.
 - **Other environment variables:** `BRAND` (default Peakfuel) and `QS_DB` (default `data/quickshelf.db`).
 
