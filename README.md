@@ -1,6 +1,6 @@
 # Netr take-home: QuickShelf pipeline + Zepto crawl
 
-- **Part 1 (Zepto):** [`zepto/`](zepto/). The CSV, the crawler, sample raw responses, and the half-page write-up are in [`zepto/README.md`](zepto/README.md).
+- **Part 1 (Zepto):** [`zepto/`](zepto/). The CSV, the crawler, sample raw responses, and the half-page write-up are in [`zepto/README.md`](zepto/README.md). Run it with `python zepto/crawl_zepto.py --browser` (needs `pip install playwright` and Chrome installed), or with a session pasted by hand.
 - **Part 2 (QuickShelf, brand Peakfuel):** a crawler, SQLite storage, checks, a Next.js morning page, and an ask-box.
 
 ## How to run Part 2
@@ -84,24 +84,26 @@ All of these are decided from the data, not from the mock's config:
 
 **The web app** ([web/app/](web/app/)) has two pages, and every number on them is read from the database (or the Zepto CSV) when the page loads.
 
-- **`/report`, the morning page** ([report/page.js](web/app/report/page.js)), built for a 30-second read:
-  - **This morning's findings** are a swipe deck of five cards: owned share, rented share, the biggest loss and who took it, stock-outs, and what was measured. Each card names the view its number came from.
-  - **The ask-box** sits beside the deck: read, then ask.
-  - **Where we lost ground:** losses ranked by how much of the overall drop each keyword × city explains, with the worst stores and their stock alongside.
-  - **Further down:** stock-outs, competitors, and data quality (what was and wasn't measured, by day).
-  - **Gaps stay gaps:** the trend lines break on unmeasured days instead of dropping to 0.
+- **`/report`, the morning page** ([report/page.js](web/app/report/page.js)): a dashboard built for a 30-second read.
+  - **City tabs:** All cities, Bengaluru, Pune. Every tile recomputes for the city.
+  - **Owned and rented share:** each has a daily chart against the top rival, drawn as a dashed line. Unmeasured days are gaps, and you can hover to read any day.
+  - **"What to do today":** generated from the findings: restock X at Y, defend a keyword where a rival bought the ads, check stock behind a loss.
+  - **Where we lost ground:** each loss with before/now bars, ranked by how much of the overall drop it explains.
+  - **Further tiles:** a gauge of who owns the first screen; stock-outs; competitors; and what was and wasn't measured, by day.
+  - **The ask-box** floats in the corner. It opens from the button, from any `#ask` link, or by pressing `/`.
 - **`/`, the home page:** what the product is, shown with its own live data:
-  - the same deck, plus the three-sentence headline;
-  - the pipeline, with real counts at each step;
-  - the ask-box's kind of query, run live;
+  - a hero whose live mini-dashboard tilts into place, with floating cards (the top restock action, and a chat card typing real questions);
+  - today's five findings as a swipe deck;
   - a coverage chart where "not measured" is visibly a gap;
   - Pintola's positions from the Part 1 Zepto crawl.
 - **Design:**
   - Manrope with an italic Instrument Serif accent, mono labels, and fixed-width figures for every number.
-  - Colour carries meaning: green for owned, amber for rented, red only for losses.
-  - Light and dark themes are switched by a pull-cord lamp in the corner. It's a real button: drag it, click it, or press Enter. The theme is set before first paint, so there's no flash.
+  - Colour carries meaning: green for owned, amber for rented, red only for losses, and grey shades for rivals.
+  - **The navbar** is full-width and borderless at the top, and tightens into a blurred pill once you scroll.
+  - **The theme** is switched by pulling a cord. Dark mode (the default) has a lamp: "pull for the lights". Light mode has a roller blind: "pull the blinds". Each cord can be dragged, clicked or pressed with Enter. The theme is set before first paint, so there's no flash.
+  - **The footer** is always dark, with a shelf price-tag showing today's organic share swinging over the wordmark.
   - Every interaction works by keyboard. Reduced motion is respected. Tables scroll sideways on a phone instead of crushing their columns.
-  - No UI or animation libraries: the deck, the lamp and the charts are plain React and SVG.
+  - No UI, chart or animation libraries: plain React, SVG and CSS.
 
 **Ask-box** ([web/lib/ask.js](web/lib/ask.js))
 - **Every number comes from a query.** The model can't state a number it didn't get from a SQL query.

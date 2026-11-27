@@ -1,5 +1,8 @@
+"use client";
+// Full-width and borderless at the top of the page; once you scroll it tightens into a floating pill.
 import Link from "next/link";
-import PullCord from "./PullCord.js";
+import { useEffect, useState } from "react";
+import ThemeToggle from "./ThemeToggle.js";
 
 export function Mark() {
   // three facings on a shelf; the tall one is ours
@@ -15,33 +18,43 @@ export function Mark() {
 }
 
 export default function Nav({ active }) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const here = (name) => (active === name ? "page" : undefined);
+
   return (
-    <header style={{ position: "relative" }}>
-      <nav className="nav" aria-label="Main">
-        <Link href="/" className="logo"><Mark /> shelf<span>/</span>watch</Link>
-        <div className="seg">
-          <Link href="/" aria-current={here("home")}>Overview</Link>
-          <Link href="/report" aria-current={here("report")}>Today&apos;s report</Link>
-        </div>
-        <div className="nav-links">
-          {active === "home" ? (
-            <>
-              <a href="#pipeline">How it works</a>
-              <a href="#trust">What we won&apos;t guess</a>
-              <a href="#zepto">On Zepto</a>
-              <Link className="btn primary" href="/report">Open the report <span className="arrow">↗</span></Link>
-            </>
-          ) : (
-            <>
-              <a href="#losses">Losses</a>
-              <a href="#quality">Data quality</a>
-              <a className="btn primary" href="#ask">Ask the data <span className="arrow">↓</span></a>
-            </>
-          )}
-        </div>
-      </nav>
-      <PullCord />
-    </header>
+    <>
+      <div className={`navwrap${scrolled ? " scrolled" : ""}`}>
+        <nav className="nav" aria-label="Main">
+          <Link href="/" className="logo"><Mark /> shelf<span>/</span>watch</Link>
+          <div className="seg">
+            <Link href="/" aria-current={here("home")}>Overview</Link>
+            <Link href="/report" aria-current={here("report")}>Today&apos;s report</Link>
+          </div>
+          <div className="nav-links">
+            {active === "home" ? (
+              <>
+                <a href="#morning">This morning</a>
+                <a href="#trust">What we won&apos;t guess</a>
+                <a href="#zepto">On Zepto</a>
+                <Link className="btn primary" href="/report"><span className="long">Open the report</span><span className="short">Report</span> <span className="arrow">↗</span></Link>
+              </>
+            ) : (
+              <>
+                <a href="#losses">Losses</a>
+                <a href="#quality">Data quality</a>
+                <a className="btn primary" href="#ask"><span className="long">Ask the data</span><span className="short">Ask</span> <span className="arrow">↗</span></a>
+              </>
+            )}
+          </div>
+        </nav>
+      </div>
+      <ThemeToggle />
+    </>
   );
 }

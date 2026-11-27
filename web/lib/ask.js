@@ -58,7 +58,7 @@ Answering
 - "How did we do / how are we doing" = organic share and sponsored share for the window, each given as "X% vs Y% the week before (change in pts)", i.e. both values and the change.
 - Aggregate in SQL (GROUP BY, avg, sum) rather than pulling many rows: results are capped at ${MAX_ROWS} rows.
 - Lead with the answer in 2-5 short sentences. Then stop.
-- Percentages with one decimal; changes in "pts". Say which day or window you used, with dates.
+- Percentages with one decimal; changes in "pts". Say which day or window you used, with dates written like "8–14 Nov" (the year is 2026; never write another year).
 - Mention data gaps only when they affect this answer.
 - If the question needs data we don't have (sales, revenue, other apps, reasons nobody measured), say so plainly.
 - Plain text only, no markdown tables or headings.`;

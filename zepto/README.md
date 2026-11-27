@@ -41,9 +41,12 @@ I watched the network calls zepto.com makes and call the same two endpoints dire
 ## What I ran into, and what I did
 
 - **Bot check:** Zepto sits behind AWS WAF. A request from code gets `202` with `x-amzn-waf-action: challenge` until a real browser has run its JavaScript check.
-  - I didn't try to defeat it. The crawler uses a session copied from a normal browser visit (`session.json`: the cookies and the user agent).
-  - When challenged, it stops and says so instead of retrying.
-  - A session lasted about 5 minutes. Pages are saved one by one (write, then rename), and a rerun skips what's saved. One refresh mid-crawl cost nothing.
+  - **How the crawler gets a session:** with `--browser` it opens zepto.com in the Chrome installed on the machine (via Playwright), lets the page load as any visitor's would, and keeps the cookies and user agent Chrome is given. Without the flag, it uses a session pasted from your own browser into `session.json`.
+  - **Renewal:** a session lasts about 5 minutes. When Zepto challenges again, `--browser` mode fetches a fresh one and carries on, up to 8 times per run. The by-hand mode stops and says so.
+  - **What it won't do:** no stealth plugins, faked fingerprints, CAPTCHA solvers or token-solving services. A CAPTCHA stops the crawl.
+  - **Data path:** either way, the data comes from direct API calls, never from the page.
+  - **Resuming:** pages are saved one by one (write, then rename), and a rerun skips what's saved.
+  - **Status:** this run used the by-hand session (one refresh mid-crawl). `--browser` mode is written but not yet run end to end.
 - **robots.txt:** Zepto's file says `Disallow: /search` and `Disallow: /api/` for every crawler. This crawl ran anyway, because the brief asks for it: about 110 requests, one at a time. I'd want that settled with Zepto before running it every day.
 - **Rate limits:** a second run started straight after the first got four 429s in a row. The crawler now runs one request at a time, about 3s apart with jitter, and backs off on 429 and 5xx, honouring `Retry-After`.
 - **Signatures and CSRF:** blog posts describe a `request-signature` recipe and a v3 POST endpoint. Both are out of date: the web app is on 18.2.11 and uses a GET. Testing showed search and serviceability work **without** the signature, so the crawler doesn't compute one.

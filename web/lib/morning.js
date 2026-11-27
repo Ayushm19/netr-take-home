@@ -8,7 +8,9 @@ const STOCK_STREAK = 3; //       days out of stock in a row before we alert (sin
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export function morning() {
+export function morning(city = null) {
+  const cities = all("SELECT DISTINCT city FROM stores ORDER BY city").map((r) => r.city);
+  if (!cities.includes(city)) city = null; // unknown city -> everything
   const days = all("SELECT DISTINCT day FROM serp_status ORDER BY day").map((r) => r.day);
   const latest = days.at(-1);
   const recent = days.slice(-RECENT_DAYS);
@@ -16,7 +18,7 @@ export function morning() {
   const inWin = (d, w) => d >= w[0] && d <= w.at(-1);
 
   // --- headline trend (gaps stay gaps: a day with nothing measured is null, never 0)
-  const daily = Object.groupBy(all("SELECT * FROM v_daily ORDER BY day"), (r) => r.brand);
+  const daily = Object.groupBy(city ? all("SELECT * FROM v_daily_city WHERE city = ? ORDER BY day", city) : all("SELECT * FROM v_daily ORDER BY day"), (r) => r.brand);
   const ours = Object.fromEntries((daily[BRAND] || []).map((r) => [r.day, r]));
   const trend = days.map((d) => ({ day: d, organic: ours[d]?.organic_share ?? null, sponsored: ours[d]?.sponsored_share ?? null }));
   const winMean = (rows, key, w) => mean(rows.filter((r) => inWin(r.day, w) && r[key] != null).map((r) => r[key]));
@@ -33,7 +35,7 @@ export function morning() {
   const me = brands.find((b) => b.brand === BRAND);
 
   // --- where we lost ground: keyword x city, ranked by how much of the headline change it explains
-  const cells = all("SELECT * FROM v_daily_kw_city");
+  const cells = all("SELECT * FROM v_daily_kw_city WHERE ? IS NULL OR city = ?", city, city);
   const storesPerCity = Object.fromEntries(
     all("SELECT city, count(DISTINCT store_id) n FROM brand_serp GROUP BY city").map((r) => [r.city, r.n]));
   const byCell = Object.groupBy(cells, (r) => `${r.keyword}|${r.city}`);
@@ -62,7 +64,7 @@ export function morning() {
   // stores behind each loss, and our stock there
   const storeRows = all(
     `SELECT keyword, city, store_id, store_name, day, 1.0 * organic_slots / organic_total AS share, oos_slots
-     FROM brand_serp WHERE brand = ? AND organic_total > 0`, BRAND);
+     FROM brand_serp WHERE brand = ? AND organic_total > 0 AND (? IS NULL OR city = ?)`, BRAND, city, city);
   for (const d of losses) {
     const rows = storeRows.filter((r) => r.keyword === d.keyword && r.city === d.city);
     d.stores = Object.values(Object.groupBy(rows, (r) => r.store_id))
@@ -78,14 +80,19 @@ export function morning() {
   // --- stock: products of ours out of stock on every sighting, several measured days in a row, still today
   const stock = all(
     `SELECT store_name store, city, title product, product_id productId, oos_since since, days_out days, keywords
-     FROM v_oos_now WHERE brand = ? AND days_out >= ? ORDER BY days_out DESC`, BRAND, STOCK_STREAK);
-  const oosYesterday = all("SELECT count(*) n FROM v_oos_now WHERE brand = ? AND days_out < ?", BRAND, STOCK_STREAK)[0].n;
+     FROM v_oos_now WHERE brand = ? AND days_out >= ? AND (? IS NULL OR city = ?) ORDER BY days_out DESC`, BRAND, STOCK_STREAK, city, city);
+  const oosYesterday = all("SELECT count(*) n FROM v_oos_now WHERE brand = ? AND days_out < ? AND (? IS NULL OR city = ?)", BRAND, STOCK_STREAK, city, city)[0].n;
 
   // --- trust
   const coverage = all("SELECT * FROM v_coverage ORDER BY day");
   const checks = all("SELECT check_name, severity, message FROM check_log ORDER BY CASE severity WHEN 'error' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END");
 
-  return { brand: BRAND, days, latest, recent, base, trend, me, brands, losses, stock, oosYesterday, coverage, checks,
+  // daily series per brand, for charts (null = not measured that day)
+  const series = Object.fromEntries(Object.entries(daily).map(([b, rows]) => {
+    const at = Object.fromEntries(rows.map((r) => [r.day, r]));
+    return [b, { organic: days.map((d) => at[d]?.organic_share ?? null), sponsored: days.map((d) => at[d]?.sponsored_share ?? null) }];
+  }));
+  return { city, cities, series, brand: BRAND, days, latest, recent, base, trend, me, brands, losses, stock, oosYesterday, coverage, checks,
            headline: headline({ me, losses, stock, recent, base }) };
 }
 

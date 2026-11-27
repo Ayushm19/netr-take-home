@@ -1,25 +1,29 @@
 offline: SQL tool is read-only and bounded ✓
-PASS  How did we do on protein bar this week?  (2 queries, 3s)
-      Peakfuel’s protein‑bar visibility fell this week (2026‑11‑08 to 2026‑11‑14). Organic share was 35.7% (down 6.1 pts vs. the prior week), and sponsored share was 2.6% (down 5.2 pts vs. 2026‑11‑01 to 2026‑11‑07). No data gaps affect these figures.
-PASS  What was our organic first-screen share yesterday?  (2 queries, 3s)
-      Our organic first‑screen share on 2026‑11‑14 was 32.7 %. (The day had 132 of 144 expected searches measured; 12 were excluded, but none were unmeasured.)
-PASS  What share of the ad slots on energy bar in Bengaluru did Brawn hold yesterday?  (1 queries, 3s)
-      Yesterday (2026‑11‑14) Brawn captured 100.0% of the sponsored (ad) slots for the “energy bar” keyword in Bengaluru (based on 6 measured searches). No data gaps affect this figure.
-PASS  Who has been taking our first-screen slots on protein bar in Bengaluru over the last few days, and how?  (2 queries, 4s)
-      Over the last three days (2026‑11‑12 to 2026‑11‑14) the first‑screen slots for the keyword protein bar in Bengaluru have been split as follows:
+PASS  How did we do on protein bar this week?  (3 queries, 4s)
+      This week (8 – 14 Nov) Peakfuel’s protein‑bar got 35.7% of the organic first‑screen slots, down 6.1 pts from 41.8% the week before, and 2.6% of the sponsored slots, down 5.2 pts from 7.8% last week. All seven days in the window have measured data, so the figures are complete.
+PASS  What was our organic first-screen share yesterday?  (2 queries, 4s)
+      Our organic first‑screen share on 14 Nov was 32.7 %. (The daily view shows no data gaps for that day.)
+PASS  What share of the ad slots on energy bar in Bengaluru did Brawn hold yesterday?  (1 queries, 16s)
+      Brawn captured 100.0% of the sponsored (ad) slots for the keyword “energy bar” in Bengaluru on 14 Nov. No data gaps affect this figure.
+PASS  Who has been taking our first-screen slots on protein bar in Bengaluru over the last few days, and how?  (1 queries, 18s)
+      Over the last three days (12 – 14 Nov) the first‑screen slots for the keyword protein bar in Bengaluru were split as follows:
       
-      - Brawn holds about 25 % of the organic slots and 100 % of the sponsored slots – it is the only brand buying any first‑screen ads.  
-      - Peakfuel, Nutrova, Cocobloom, Grainly and FitFolk rely solely on organic visibility. Their average organic shares are roughly 25 % (Peakfuel), 25 % (Nutrova), 11 % (Cocobloom), 12 % (Grainly) and 2 % (FitFolk), with 0 % sponsored share.  
+      * Brawn – 25.0 % organic, 100.0 % of the sponsored slots (dominates the paid shelf).  
+      * Peakfuel – 25.0 % organic, 0.0 % sponsored.  
+      * Nutrova – 25.0 % organic, 0.0 % sponsored.  
+      * Grainly – 12.0 % organic, 0.0 % sponsored.  
+      * Cocobloom – 11.1 % organic, 0.0 % sponsored.  
+      * FitFolk – 1.9 % organic, 0.0 % sponsored.  
       
-      So Brawn is the only competitor taking paid first‑screen space, while the rest of the brands—including Peakfuel—are getting their slots organically. No data gaps affect this view.
-PASS  Is anything out of stock that shouldn't be?  (1 queries, 3s)
-      Yes. Two Peakfuel items are currently out of stock for a real problem period (≥ 3 days): the “Peakfuel Chocolate Protein Bar Small” (product P001) at the Whitefield store and at the Jayanagar store in Bengaluru. Both have been out of stock since 2026‑11‑11 (4 days). No other Peakfuel products show a ≥ 3‑day out‑of‑stock stretch.
-PASS  Where did we rank in positions 9 to 24 for protein bar at Koramangala on 9 November?  (2 queries, 5s)
-      The search for “protein bar” at the Koramangala store (S01) on 2026‑11‑09 is marked first_screen_only, meaning positions 9 through 24 were not captured. The data note the reason as “pages after 1 failed: http_502”. Because those deeper‑rank slots weren’t measured, we can’t report a rank for the brand in that range.
-PASS  How visible were we at the Indiranagar 100ft Rd store yesterday?  (4 queries, 19s)
-      Yesterday (2026‑11‑14) at the Indiranagar 100ft Rd store (recorded as store S03), Peakfuel captured roughly 34.8 % of the organic first‑screen slots and 9.2 % of the sponsored first‑screen slots. No data gaps affect this view – the store’s duplicate entry (S07) is excluded per the data‑quality check.
-PASS  How visible are we on matcha powder in Pune?  (2 queries, 20s)
-      Peakfuel has no measured visibility for the keyword “matcha powder” in Pune during the last week (2026‑11‑08 to 2026‑11‑14). The crawl recorded empty results for that keyword at the Pune stores that serve the city, so there are no organic or sponsored share numbers to report. This isn’t a data‑gap—it’s a real empty‑shelf situation.
+      These percentages are the average daily shares across the three‑day window; no data gaps affect this view.
+PASS  Is anything out of stock that shouldn't be?  (2 queries, 32s)
+      Yes – two Peakfuel SKUs have been out of stock for a sustained period (≥ 3 days). Both the Chocolate Protein Bar Small (product P001) have been missing for 4 days in Whitefield and Jayanagar (out‑of‑stock since 11 Nov). All other out‑of‑stock items are only 1–2 days old, which is usually just noise. No data gaps affect this view.
+PASS  Where did we rank in positions 9 to 24 for protein bar at Koramangala on 9 November?  (3 queries, 22s)
+      We don’t have measured data for positions 9 – 24 for “protein bar” at the Koramangala store on 9 Nov. The serp_status for that search is first_screen_only (pages after 1 failed: http_502), meaning only the first‑screen slots (positions 1‑8) were captured. Consequently we can’t report any rank beyond the first screen.
+PASS  How visible were we at the Indiranagar 100ft Rd store yesterday?  (3 queries, 21s)
+      We don’t have any usable visibility data for Peakfuel at the Indiranagar 100ft Rd store for 14 Nov. All searches for that store on that day are marked excluded because the store is a duplicate of S03 (identical results on every day). Consequently we can’t report organic or sponsored share – the data simply isn’t measured.
+PASS  How visible are we on matcha powder in Pune?  (2 queries, 21s)
+      Peakfuel has no measured visibility for the keyword “matcha powder” in Pune – the daily‑keyword‑city view returns null for both organic and sponsored share, meaning the search returned no results (an empty shelf) rather than a data gap.
 PASS  What were our sales yesterday?  (0 queries, 1s)
-      I’m sorry, but we don’t have any sales data in the QuickShelf dataset, so I can’t provide a figure for yesterday’s sales.
+      I’m sorry, but we don’t have sales data in the QuickShelf dataset, so I can’t provide yesterday’s sales figures.
 9/9 passed

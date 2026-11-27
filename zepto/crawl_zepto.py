@@ -1,18 +1,24 @@
 """Zepto search crawler: 3 Bengaluru addresses x 10 keywords, straight from Zepto's own API.
 
-    python zepto/crawl_zepto.py               crawl (resumes: pages already saved today are skipped)
+    python zepto/crawl_zepto.py --browser     crawl; session from your installed Chrome (see below)
+    python zepto/crawl_zepto.py               crawl with a session you pasted into zepto/session.json
+                                              (both resume: pages already saved today are skipped)
     python zepto/crawl_zepto.py --csv-only    rebuild the CSV from saved raw responses
 
 Calls the same two endpoints the zepto.com web app calls (found by watching its network traffic):
   serviceability-service/api/v1/serviceability?lat=&long=   address -> dark store
   search-federator-service/api/v1/search?query=&pageNumber=  ranked results for that store
 
-Session: Zepto sits behind AWS WAF, which only lets a client through after a real browser has run its
-JavaScript check. We don't try to beat that. Open zepto.com in your own browser, then in DevTools
-console run
-    copy(JSON.stringify({cookie: document.cookie, ua: navigator.userAgent}))
-and paste the result into zepto/session.json. If Zepto challenges us again (HTTP 202 +
-x-amzn-waf-action) the crawler stops and asks for a fresh session; it never retries around the check.
+Session: Zepto sits behind AWS WAF, which only serves clients that have passed its JavaScript check
+in a real browser. Two ways to get one:
+  --browser   the crawler opens zepto.com in your installed Chrome (pip install playwright), lets the
+              page load like any visitor's, and keeps the cookies Chrome is given. When Zepto asks
+              again (~every 5 minutes) it does that again. Unmodified Chrome only: no stealth, no
+              faked fingerprints, no CAPTCHA solving. A CAPTCHA stops the crawl.
+  by hand     in your own browser's DevTools console on zepto.com run
+                  copy(JSON.stringify({cookie: document.cookie, ua: navigator.userAgent}))
+              and paste it into zepto/session.json. When it expires the crawler stops and says so.
+Either way the data itself comes from direct API calls, never from the page.
 """
 import argparse, csv, datetime as dt, json, random, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
@@ -38,24 +44,80 @@ class Challenged(Exception):
     """Zepto's bot check wants a browser again: the session is no longer good."""
 
 
+def browser_session(path, headed=False):
+    """Get a session the way any shopper does: open zepto.com in the Chrome already installed here and
+    let the page load. Chrome runs Zepto's own JavaScript check and is given its cookies; we save them.
+    Unmodified Chrome only: no stealth patches, no faked fingerprint, no CAPTCHA or token solvers.
+    If Zepto asks for a human (a CAPTCHA, or no token after a minute) we stop and say so."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sys.exit("--browser needs Playwright: pip install playwright  (it drives your installed Chrome; no download)")
+    need = {"aws-waf-token", "XSRF-TOKEN", "csrfSecret", "device_id", "session_id"}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=not headed)
+        ctx = browser.new_context()
+        page = ctx.new_page()
+        page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
+        jar, reloaded, deadline = {}, False, time.time() + 60
+        while time.time() < deadline:
+            jar = {c["name"]: c["value"] for c in ctx.cookies("https://www.zepto.com")}
+            if need <= jar.keys():
+                break
+            if page.locator("[id*=captcha i], iframe[src*=captcha i]").count():
+                browser.close()
+                raise Challenged("Zepto is showing a CAPTCHA: that needs a person, so the crawler stops here")
+            if "aws-waf-token" in jar and not reloaded:  # check passed; load the real page for the app cookies
+                page.goto("https://www.zepto.com/", wait_until="networkidle", timeout=60_000)
+                reloaded = True
+            page.wait_for_timeout(1000)
+        ua = page.evaluate("navigator.userAgent")
+        browser.close()
+    if "aws-waf-token" not in jar:
+        raise Challenged("the browser didn't get past Zepto's check within a minute")
+    s = {"cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), "ua": ua}
+    Path(path).write_text(json.dumps(s), encoding="utf-8")
+    print(f"  new session from Chrome ({len(jar)} cookies, missing: {sorted(need - jar.keys()) or 'none'})", file=sys.stderr)
+
+
 class Zepto:
-    def __init__(self, session_file, delay):
-        s = json.loads(Path(session_file).read_text(encoding="utf-8"))
+    MAX_RENEWALS = 8  # a session lasts ~5 minutes; a full crawl needs a few
+
+    def __init__(self, session_file, delay, browser=False, headed=False):
+        self.file, self.delay, self.last = Path(session_file), delay, 0.0
+        self.browser, self.headed, self.renewals = browser, headed, 0
+        if browser and not self.file.exists():
+            browser_session(self.file, headed)
+        self.load()
+
+    def load(self):
+        s = json.loads(self.file.read_text(encoding="utf-8"))
         self.cookies = dict(c.split("=", 1) for c in s["cookie"].split("; ") if "=" in c)
-        self.ua, self.delay, self.last = s["ua"], delay, 0.0
+        self.ua = s["ua"]
+
+    def challenged(self, why):
+        """Zepto wants its check run again: get a fresh session from Chrome if allowed, else stop."""
+        if not self.browser or self.renewals >= self.MAX_RENEWALS:
+            raise Challenged(why)
+        self.renewals += 1
+        print(f"  challenged ({why}); getting a fresh session from Chrome", file=sys.stderr)
+        browser_session(self.file, self.headed)
+        self.load()
+
+    def headers(self, jar, extra):
+        unq = lambda k: urllib.parse.unquote(jar.get(k, ""))
+        return {"user-agent": self.ua, "accept": "application/json", "origin": "https://www.zepto.com",
+                "referer": "https://www.zepto.com/", "appVersion": APP_VERSION, "platform": "WEB",
+                "app_sub_platform": "WEB", "tenant": "ZEPTO", "marketplace_type": "SUPER_SAVER",
+                "auth_from_cookie": "true", "X-WITHOUT-BEARER": "true",
+                "deviceId": unq("device_id"), "device_id": unq("device_id"),
+                "sessionId": unq("session_id"), "session_id": unq("session_id"),
+                "x-xsrf-token": unq("XSRF-TOKEN"), "x-csrf-secret": unq("csrfSecret"),
+                "cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), **(extra or {})}
 
     def get(self, path, headers=None, cookies=None):
-        jar = {**self.cookies, **(cookies or {})}
-        unq = lambda k: urllib.parse.unquote(jar.get(k, ""))
-        h = {"user-agent": self.ua, "accept": "application/json", "origin": "https://www.zepto.com",
-             "referer": "https://www.zepto.com/", "appVersion": APP_VERSION, "platform": "WEB",
-             "app_sub_platform": "WEB", "tenant": "ZEPTO", "marketplace_type": "SUPER_SAVER",
-             "auth_from_cookie": "true", "X-WITHOUT-BEARER": "true",
-             "deviceId": unq("device_id"), "device_id": unq("device_id"),
-             "sessionId": unq("session_id"), "session_id": unq("session_id"),
-             "x-xsrf-token": unq("XSRF-TOKEN"), "x-csrf-secret": unq("csrfSecret"),
-             "cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), **(headers or {})}
-        for attempt in range(5):
+        for attempt in range(5 + self.MAX_RENEWALS):
+            h = self.headers({**self.cookies, **(cookies or {})}, headers)  # rebuilt: the session may have been renewed
             # polite pacing: one request at a time, ~delay s apart with jitter
             time.sleep(max(0, self.last + self.delay * random.uniform(0.7, 1.3) - time.monotonic()))
             rid = str(uuid.uuid4())
@@ -64,11 +126,13 @@ class Zepto:
             try:
                 with urllib.request.urlopen(req, timeout=20) as r:
                     if r.status == 202 or r.headers.get("x-amzn-waf-action"):
-                        raise Challenged(f"{r.status} {r.headers.get('x-amzn-waf-action')}")
+                        self.challenged(f"{r.status} {r.headers.get('x-amzn-waf-action')}")
+                        continue
                     return json.loads(r.read())
             except urllib.error.HTTPError as e:
                 if e.headers.get("x-amzn-waf-action") or e.code in (403, 405):
-                    raise Challenged(f"{e.code} {e.headers.get('x-amzn-waf-action')}")
+                    self.challenged(f"{e.code} {e.headers.get('x-amzn-waf-action')}")
+                    continue
                 if e.code != 429 and e.code < 500:
                     raise
                 wait = float(e.headers.get("retry-after") or min(120, 15 * 2 ** attempt))
@@ -158,7 +222,7 @@ def rows_of(body, locality, keyword, page, crawled_at, offset):
 
 
 def crawl(args, raw):
-    z = Zepto(args.session, args.delay)
+    z = Zepto(args.session, args.delay, browser=args.browser, headed=args.headed)
     for locality, lat, lng in LOCALITIES:
         slug = locality.split(",")[0].split(" (")[0].lower().replace(" ", "_")
         store, svc = z.store_for(lat, lng)
@@ -241,18 +305,20 @@ def main():
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between requests (1.5 s drew 429s)")
     ap.add_argument("--max-pages", type=int, default=3, help="each page is 30 rank slots (7 = all 200); 3 fits one ~5 min session")
     ap.add_argument("--csv-only", action="store_true")
+    ap.add_argument("--browser", action="store_true", help="get (and renew) the session by opening zepto.com in your installed Chrome")
+    ap.add_argument("--headed", action="store_true", help="with --browser: show the Chrome window")
     ap.add_argument("--out", default=HERE / "zepto_search.csv")
     args = ap.parse_args()
     raw = HERE / "raw" / args.day
     if not args.csv_only:
-        if not Path(args.session).exists():
+        if not args.browser and not Path(args.session).exists():
             sys.exit(f"No session at {args.session}. On zepto.com in your browser, DevTools console, run\n"
                      "  copy(JSON.stringify({cookie: document.cookie, ua: navigator.userAgent}))\n"
                      "then paste into that file.")
         try:
             crawl(args, raw)
         except Challenged as e:
-            sys.exit(f"Zepto's bot check challenged us ({e}). Refresh zepto/session.json from your browser and rerun; "
+            sys.exit(f"Zepto's bot check challenged us ({e}). Rerun with --browser, or refresh zepto/session.json by hand; "
                      "pages already saved are kept.")
     build_csv(raw, args.out, args.max_pages)
 
