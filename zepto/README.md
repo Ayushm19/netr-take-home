@@ -2,11 +2,11 @@
 
 ## What's here
 
-- **[`zepto_search.csv`](zepto_search.csv):** 2,153 rows covering 3 localities × 10 keywords, ranks 1 to about 70 per search, crawled on 27 Nov 2026 between 13:17 and 13:27 UTC.
+- **[`zepto_search.csv`](zepto_search.csv):** 2,139 rows covering 3 localities × 10 keywords, ranks 1 to about 70 per search, crawled on 27 Nov 2026 between 15:39 and 15:44 UTC by `crawl_zepto.py --browser`, with the session from its own Chrome window and no manual step.
   - **Required columns:** `locality, keyword, position, product, brand, sponsored, price, in_stock, units_available, store_id, crawled_at`.
   - **Extra columns:** `mrp`, `pack_size`, `product_id`, and `zepto_position` (Zepto's own slot number).
 - **[`crawl_zepto.py`](crawl_zepto.py):** the crawler, standard-library Python. `--csv-only` rebuilds the CSV from the saved raw responses.
-- **[`samples/`](samples/):** raw responses for a store lookup and four search pages. All 109 raw responses are kept locally under `raw/<day>/`.
+- **[`samples/`](samples/):** raw responses for a store lookup and four search pages. All 93 raw responses (90 search pages and 3 store lookups) are kept locally under `raw/<day>/`.
 - **[`RECON.md`](RECON.md):** how the endpoints were found.
 
 ## How I got the data
@@ -26,7 +26,7 @@ I watched the network calls zepto.com makes and call the same two endpoints dire
 - **Every page:** `totalProductCount` must be present and the same on every page of a search, and every card must come from the store requested. A page that fails is fetched again, and never saved as good.
 - **Two pagination quirks found and fixed:**
   - Page sizes vary: 24–30 cards per 30 slots, because Zepto drops some cards.
-  - Each page **repeats the last few cards of the one before** under new slot numbers. 109 of these repeats were dropped, so `position` is the order a shopper actually scrolls through. A duplicate check over the whole CSV now finds none.
+  - Each page **repeats the last few cards of the one before** under new slot numbers. 114 of these repeats were dropped, so `position` is the order a shopper actually scrolls through. A duplicate check over the whole CSV now finds none.
 - **Whole CSV:**
   - one store per locality;
   - no price above MRP;
@@ -49,6 +49,7 @@ I watched the network calls zepto.com makes and call the same two endpoints dire
   - **Tested on 27 Nov 2026:**
     - **Headless Chrome failed.** It got a first token, but Zepto then refused the page (an error status with no body), so headless mode is off.
     - **A visible Chrome window worked.** The session had every cookie the API needs. All 30 searches came back: 861 rows from page 1, with the same three dark stores, the same first 8 brands for the searches compared, and Pintola at 7, 8 and 11 for peanut butter, matching the by-hand crawl.
+    - **The full crawl then ran in this mode:** one Chrome session lasted the whole crawl (90 pages in about 5 minutes, one 429 waited out). Against an earlier by-hand crawl from 2½ hours before, 25 of 30 first screens were identical; the other 5 had shifted, which is normal shelf churn.
     - **What that means for running it:** it needs a machine with a display, which is fine for a daily job on a desktop, but not for a bare server.
 - **robots.txt:** Zepto's file says `Disallow: /search` and `Disallow: /api/` for every crawler. This crawl ran anyway, because the brief asks for it: about 110 requests, one at a time. I'd want that settled with Zepto before running it every day.
 - **Rate limits:** a second run started straight after the first got four 429s in a row. The crawler now runs one request at a time, about 3s apart with jitter, and backs off on 429 and 5xx, honouring `Retry-After`.
