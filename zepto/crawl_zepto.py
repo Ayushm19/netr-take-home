@@ -4,6 +4,7 @@
     python zepto/crawl_zepto.py               crawl with a session you pasted into zepto/session.json
                                               (both resume: pages already saved today are skipped)
     python zepto/crawl_zepto.py --csv-only    rebuild the CSV from saved raw responses
+    --keywords "creatine,oats"                search these instead of the brief's 10 (the web page's keyword editor uses this)
 
 Calls the same two endpoints the zepto.com web app calls (found by watching its network traffic):
   serviceability-service/api/v1/serviceability?lat=&long=   address -> dark store
@@ -242,7 +243,7 @@ def crawl(args, raw):
         (raw / slug).mkdir(parents=True, exist_ok=True)
         (raw / slug / "serviceability.json").write_text(json.dumps(svc, indent=1), encoding="utf-8")
         print(f"{locality}: store {store}")
-        for kw in KEYWORDS:
+        for kw in args.keywords:
             total, page = None, 0
             while page < args.max_pages:
                 f = raw / slug / f"{kw.replace(' ', '_')}_p{page}.json"
@@ -272,7 +273,7 @@ def crawl(args, raw):
                 page += 1
 
 
-def build_csv(raw, out, max_pages=None):
+def build_csv(raw, out, max_pages=None, n_keywords=len(KEYWORDS)):
     rows, problems, seen, repeats = [], [], set(), 0
     for f in sorted(raw.glob("*/*_p*.json"), key=lambda p: (p.parent.name, p.stem.rsplit("_p", 1)[0], int(p.stem.rsplit("_p", 1)[1]))):
         s = json.loads(f.read_text(encoding="utf-8"))
@@ -305,10 +306,20 @@ def build_csv(raw, out, max_pages=None):
         w.writeheader()
         w.writerows(rows)
     searches = {(r["locality"], r["keyword"]) for r in rows}
-    print(f"{out}: {len(rows)} rows, {len(searches)}/{len(LOCALITIES) * len(KEYWORDS)} searches")
+    print(f"{out}: {len(rows)} rows, {len(searches)}/{len(LOCALITIES) * n_keywords} searches")
     for p in problems:
         print("CHECK:", p)
     return rows
+
+
+def keyword_list(text):
+    """'a, b ,a' -> ['a', 'b']: trimmed, lower-case, no repeats. Letters, digits, spaces and & ' - only,
+    because each keyword also names a file under zepto/raw/."""
+    kws = list(dict.fromkeys(k.strip().lower() for k in text.split(",") if k.strip()))
+    bad = [k for k in kws if len(k) > 40 or not all(c.isalnum() or c in " &'-" for c in k)]
+    if not kws or len(kws) > 30 or bad:
+        raise argparse.ArgumentTypeError(f"1-30 keywords of letters, digits, spaces, & ' - (bad: {bad})")
+    return kws
 
 
 def main():
@@ -321,6 +332,7 @@ def main():
     ap.add_argument("--browser", action="store_true", help="get (and renew) the session by opening zepto.com in your installed Chrome")
     ap.add_argument("--show-browser", action="store_true", help="with --browser: show the Chrome window instead of opening it off-screen")
     ap.add_argument("--out", default=HERE / "zepto_search.csv")
+    ap.add_argument("--keywords", type=keyword_list, default=KEYWORDS, help="comma-separated; default: the brief's 10")
     args = ap.parse_args()
     raw = HERE / "raw" / args.day
     if not args.csv_only:
@@ -333,7 +345,7 @@ def main():
         except Challenged as e:
             sys.exit(f"Zepto's bot check challenged us ({e}). Rerun with --browser, or refresh zepto/session.json by hand; "
                      "pages already saved are kept.")
-    build_csv(raw, args.out, args.max_pages)
+    build_csv(raw, args.out, args.max_pages, len(args.keywords))
 
 
 if __name__ == "__main__":

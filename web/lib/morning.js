@@ -2,8 +2,8 @@
 // Shares are search-volume weighted per day (see checks.py); a window is the mean of its daily values.
 import { all, BRAND } from "./db.js";
 
-export const RECENT_DAYS = 3; // "now": the last 3 days, so one noisy day can't drive the story
-export const BASE_DAYS = 7; //   compared with the 7 days before
+const RECENT_DAYS = 3; // "now": the last 3 days, so one noisy day can't drive the story
+const BASE_DAYS = 7; //   compared with the 7 days before
 const STOCK_STREAK = 3; //       days out of stock in a row before we alert (single days are noise)
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

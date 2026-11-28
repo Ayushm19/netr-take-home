@@ -16,7 +16,8 @@ export const FILE = process.env.QS_DB ||
 const g = globalThis;
 export function all(sql, ...params) {
   g.__qsDb ??= new DatabaseSync(FILE, { readOnly: true });
-  return g.__qsDb.prepare(sql).all(...params);
+  // node:sqlite rows have a null prototype, which React refuses to pass to client components
+  return g.__qsDb.prepare(sql).all(...params).map((r) => ({ ...r }));
 }
 
 /** Drop the cached connection; the next query reopens it. */

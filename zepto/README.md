@@ -1,7 +1,7 @@
 # Part 1: Zepto search results (brand: Pintola)
 
-- **The data:** [`zepto_search.csv`](zepto_search.csv), 2,139 rows covering 3 Bengaluru addresses × 10 keywords, ranks 1 to about 70 each, crawled on 27 Nov 2026.
-- **The code:** [`crawl_zepto.py`](crawl_zepto.py).
+- **The data:** [`zepto_search.csv`](zepto_search.csv), 2,152 rows covering 3 Bengaluru addresses × 10 keywords, ranks 1 to about 70 each, crawled on 28 Nov 2026.
+- **The code:** [`crawl_zepto.py`](crawl_zepto.py). Run it with `python zepto/crawl_zepto.py --browser`, or from the Zepto tab on `/report`.
 - **Raw responses:** [`samples/`](samples/).
 - **More detail:** the long version is [NOTES.md](NOTES.md); how the endpoints were found is [RECON.md](RECON.md).
 

@@ -36,7 +36,8 @@ function counts(since) {
   if (!existsSync(/*turbopackIgnore: true*/ FILE)) return null;
   try {
     const [p] = all(`SELECT count(*) AS stored, coalesce(sum(status = 'ok'), 0) AS ok, coalesce(sum(status = 'failed'), 0) AS failed,
-                            coalesce(sum(status = 'ok' AND fetched_at >= ?), 0) AS fetchedThisRun FROM pages`, since ?? "9999");
+                            coalesce(sum(status = 'ok' AND fetched_at >= ?1), 0) AS fetchedThisRun,
+                            coalesce(sum(fetched_at >= ?1), 0) AS triedThisRun FROM pages`, since ?? "9999");
     const [s] = all(`WITH s AS (SELECT max(CASE WHEN page = 1 AND status = 'ok' THEN total END) AS total
                                 FROM pages GROUP BY store_id, keyword, day)
                      SELECT count(*) AS known, coalesce(sum(CASE WHEN total IS NULL OR total = 0 THEN 1
@@ -68,15 +69,37 @@ export function status() {
   const state = isRunning ? "running" : job.exit?.killed ? "killed" : job.exit ? (job.exit.code === 0 ? "finished" : "failed") : "idle";
   const pages = counts(job.run?.startedAt?.slice(0, 19));
   const st = stage(from >= 0 ? lines.slice(from + 1) : []);
-  let rate = null, eta = null;
+  // This run's work only: pages it has to fetch (missing or failed before), and how many it has tried.
+  // Pages stored by earlier runs aren't progress. Pass 2 re-tries pages pass 1 already tried, so it's
+  // measured on its own: its "N pages to fetch", and pages written since we first saw it start.
+  let rate = null, eta = null, work = null, retry = null;
   if (isRunning && pages && job.run) {
     const secs = (Date.now() - Date.parse(job.run.startedAt)) / 1000;
-    rate = secs > 5 ? pages.fetchedThisRun / secs : null;
-    const left = Math.max(0, pages.planned - pages.stored) + (st.id === "retry" ? st.toFetch : 0);
+    const total = Math.max(1, pages.planned - (job.run.storedBefore ?? 0));
+    work = { total, done: Math.min(total, pages.triedThisRun) };
+    // pass 2 will re-try what pass 1 couldn't get: guess that from pass 1's failure rate so far
+    let left = total - work.done + Math.round(total * (pages.triedThisRun - pages.fetchedThisRun) / Math.max(1, pages.triedThisRun));
+    if (st.id === "retry") {
+      job.run.retryAt ??= new Date().toISOString().slice(0, 19); // ponytail: up to one poll late; display only
+      const [r] = all("SELECT count(*) AS n FROM pages WHERE fetched_at >= ?", job.run.retryAt);
+      retry = { total: st.toFetch, done: Math.min(st.toFetch, r.n) };
+      left = retry.total - retry.done;
+    }
+    const attempts = work.done + (retry?.done ?? 0); // page fetches this run, both passes
+    rate = secs > 5 && attempts ? attempts / secs : null;
     eta = rate ? Math.round(left / rate) + 5 : null; // +5 s for the checks
   }
+  // what's still failing, grouped, so the page can say why instead of just "110 failed"
+  let failures = [];
+  if (pages?.failed) {
+    try {
+      failures = all(`SELECT day, last_error AS error, count(*) AS n, min(page) AS minPage,
+                             group_concat(DISTINCT store_id) AS stores
+                      FROM pages WHERE status = 'failed' GROUP BY day, last_error ORDER BY n DESC LIMIT 4`);
+    } catch { /* tables mid-rebuild */ }
+  }
   return {
-    readOnly: READ_ONLY, state, run: job.run, stage: st, pages, rate, eta,
+    readOnly: READ_ONLY, state, run: job.run, stage: st, pages, work, retry, failures, rate, eta,
     log: lines.slice(-8), history: history(), schedule: { at: CRAWL_AT, next: job.nextRun }, ready: hasData(),
   };
 }
@@ -92,7 +115,7 @@ export async function start(trigger = "manual") {
   const before = counts();
   note(`started (${trigger}), ${before?.stored ? `carrying on from ${before.stored} stored pages` : "empty database"}`);
   const out = openSync(LOG, "a");
-  const child = spawn(PYTHON, ["-u", path.join("pipeline", "run.py"), "--db", FILE, "--base", BASE],
+  const child = spawn(/*turbopackIgnore: true*/ PYTHON, ["-u", path.join("pipeline", "run.py"), "--db", FILE, "--base", BASE],
     { cwd: ROOT, stdio: ["ignore", out, out], windowsHide: true });
   closeSync(out); // the child has its own copy
   const run = { startedAt: new Date().toISOString(), trigger, storedBefore: before?.ok ?? 0 }; // good pages it won't refetch
@@ -102,7 +125,7 @@ export async function start(trigger = "manual") {
     job.exit ??= { code, signal, killed: false };
     const c = counts(run.startedAt.slice(0, 19));
     saveRun({ ...run, endedAt: new Date().toISOString(), outcome: job.exit.killed ? "killed" : code === 0 ? "finished" : "failed",
-              fetched: c?.fetchedThisRun ?? 0, ok: c?.ok ?? 0, failed: c?.failed ?? 0 });
+              fetched: c?.fetchedThisRun ?? 0, tried: c?.triedThisRun ?? 0, ok: c?.ok ?? 0, failed: c?.failed ?? 0 });
   });
   child.on("error", (e) => { job.exit = { code: -1, killed: false }; note(`could not start ${PYTHON}: ${e.message}`); });
   return {};

@@ -10,6 +10,10 @@ import Nav from "../Nav.js";
 import Footer from "../Footer.js";
 import AskDock from "../Ask.js";
 import Tabs from "../Tabs.js";
+import ZeptoView from "../ZeptoPanel.js";
+import ViewSwitch from "../ViewSwitch.js";
+import { zepto } from "../../lib/zepto.js";
+import { shownCsv, zeptoStatus } from "../../lib/zeptoRun.js";
 import { Delta, Spark, day, pct, pts, span } from "../Findings.js";
 import { Gauge, Kpi, absPts, todo } from "../Tiles.js";
 
@@ -57,8 +61,28 @@ function Brief({ m }) {
   );
 }
 
+// The Zepto tab: Part 1, independent of the QuickShelf data, so it works before any QuickShelf crawl.
+function ZeptoTab() {
+  return (
+    <>
+      <Nav active="report" />
+      <main className="wrap dash" id="top">
+        <ViewSwitch view="zepto" />
+        <div className="dash-head reveal">
+          <div>
+            <div className="label"><b>●</b> Zepto · 3 Bengaluru addresses · results from Zepto&apos;s own search API</div>
+            <h1>Zepto <em>search.</em></h1>
+          </div>
+        </div>
+        <ZeptoView initial={{ run: zeptoStatus(), data: zepto("Pintola", shownCsv()) }} />
+      </main>
+    </>
+  );
+}
+
 export default async function Report({ searchParams }) {
-  const { city } = await searchParams;
+  const { city, view } = await searchParams;
+  if (view === "zepto") return <ZeptoTab />;
   if (!hasData()) return <Empty active="report" />;
   const m = morning(city ?? null);
   const pipe = status();
@@ -74,6 +98,7 @@ export default async function Report({ searchParams }) {
     <>
       <Nav active="report" />
       <main className="wrap dash" id="top">
+        <ViewSwitch view="quickshelf" />
         <div className="dash-head reveal">
           <div>
             <div className="label"><b>●</b> {m.brand} · QuickShelf search · data through {day(m.latest)} 2026 · {span(m.recent)} vs {span(m.base)}</div>

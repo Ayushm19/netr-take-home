@@ -18,6 +18,8 @@ const OUTCOME = { finished: "Finished", killed: "Killed mid-run", failed: "Stopp
 const n = (x) => Number(x ?? 0).toLocaleString("en-IN");
 const when = (iso) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const DAYS_SHOWN = "1–14 Nov 2026"; // QUICKSHELF_API.md
+const day = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const dur = (s) => (s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 function ago(iso) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -68,11 +70,17 @@ function usePipeline(initial) {
 }
 
 function progress(s) {
-  const p = s.pages;
-  if (!p) return { pct: 0 };
   if (s.stage.id === "checks" || s.stage.id === "ready") return { pct: 1 };
-  if (s.stage.id === "retry") return { pct: 0.97 }; // the retry pass is short; don't pretend to measure it
-  return { pct: Math.min(0.96, p.stored / Math.max(1, p.planned)) };
+  // each pass has its own bar: the stepper above says which pass it is
+  const w = s.stage.id === "retry" ? s.retry : s.work;
+  if (!w) return { pct: 0 };
+  return { pct: Math.min(0.99, w.done / w.total) };
+}
+const tried = (r) => (r.tried != null ? `tried ${n(r.tried)} pages, ${n(r.fetched)} came back ok` : `fetched ${n(r.fetched)} pages`);
+function lastLine(r) {
+  const t = ago(r.endedAt);
+  if (r.outcome !== "finished") return `${OUTCOME[r.outcome]} ${t}`;
+  return r.tried != null && !r.fetched ? `Checked ${t} · no new pages` : `Updated ${t}`;
 }
 
 export default function CrawlPanel({ initial, compact = false }) {
@@ -98,7 +106,7 @@ export default function CrawlPanel({ initial, compact = false }) {
         ) : (
           <>
             <span className={`pdot ${s.state === "killed" || s.state === "failed" ? "bad" : "ok"}`} />
-            <span>{mounted && last?.endedAt ? `${last.outcome === "finished" ? "Updated" : OUTCOME[last.outcome]} ${ago(last.endedAt)}` : "Data pipeline"}</span>
+            <span>{mounted && last?.endedAt ? lastLine(last) : "Data pipeline"}</span>
             {mounted && s.schedule.next && <span className="muted">· next run {when(s.schedule.next)}</span>}
             <button type="button" className="chip-btn push" disabled={busy} onClick={() => act("start")}>Run now</button>
             <a href="#tab-data" className="chip-btn">Details</a>
@@ -135,16 +143,19 @@ export default function CrawlPanel({ initial, compact = false }) {
               <div className="row">
                 <b className="tnum">{Math.round(pct * 100)}%</b>
                 <span className="muted tnum">
-                  {s.pages ? `${n(s.pages.stored)} of ~${n(s.pages.planned)} pages` : "starting"}
+                  {s.retry ? `${n(s.retry.done)} of ${n(s.retry.total)} failed pages retried`
+                    : s.work ? `${n(s.work.done)} of ~${n(s.work.total)} pages to fetch` : "starting"}
                   {s.rate ? ` · ${s.rate.toFixed(1)} pages/s` : ""} · {etaText}
                 </span>
               </div>
               <div className="bar"><i style={{ width: `${pct * 100}%` }} /></div>
             </div>
             <div className="stat-row">
-              <div><span className="label">fetched this run</span><b className="tnum">{n(s.pages?.fetchedThisRun)}</b></div>
+              <div><span className="label">tried this run</span><b className="tnum">{n(s.pages?.triedThisRun)}</b>
+                <span className="small muted">{n(s.pages?.fetchedThisRun)} came back ok</span></div>
               <div><span className="label">already stored, skipped</span><b className="tnum">{n(s.stage.alreadyStored ?? s.run?.storedBefore)}</b></div>
-              <div><span className="label">failed so far</span><b className={`tnum${s.pages?.failed ? " rent" : ""}`}>{n(s.pages?.failed)}</b></div>
+              <div><span className="label">failing right now</span><b className={`tnum${s.pages?.failed ? " rent" : ""}`}>{n(s.pages?.failed)}</b>
+                <span className="small muted">retried later in this run, and next run</span></div>
             </div>
             <div className="pipe-actions">
               <button type="button" className="btn danger" disabled={busy} onClick={() => act("kill")}>Kill crawler</button>
@@ -157,11 +168,24 @@ export default function CrawlPanel({ initial, compact = false }) {
               <p className="last-run">
                 <span className={`badge ${last.outcome}`}>{OUTCOME[last.outcome]}</span>
                 {mounted && <> {clock(last.endedAt)} · took {dur((Date.parse(last.endedAt) - Date.parse(last.startedAt)) / 1000)}</>}
-                {" "}· fetched {n(last.fetched)} pages{last.storedBefore ? `, skipped ${n(last.storedBefore)} already stored` : ""}
+                {" "}· {tried(last)}{last.storedBefore ? `, skipped ${n(last.storedBefore)} already stored` : ""}
                 {last.failed ? <>, <span className="rent">{n(last.failed)} still failing</span></> : null}
               </p>
             ) : (
               <p className="muted" style={{ margin: 0 }}>{s.pages?.stored ? `${n(s.pages.stored)} pages stored.` : "Nothing crawled yet."} Each run fetches what's missing, retries failures, then re-runs the checks.</p>
+            )}
+            {s.pages?.ok > 0 && (
+              <div className="pipe-why small">
+                <p><b>Why stored pages are skipped.</b> QuickShelf serves fixed past days ({DAYS_SHOWN}). What a shopper saw on a past day
+                  can&apos;t change, so a page stored once is final. Only pages that failed are fetched again, every run.</p>
+                {s.failures?.map((f) => (
+                  <p key={f.day + f.error}>
+                    <b className="rent">Still failing: {n(f.n)} pages</b> on {day(f.day)} at {f.stores.split(",").sort().join(", ")}. The server answers
+                    {" "}<code>{f.error.replace("http_", "")}</code> every time{f.minPage > 1 ? ` for pages ${f.minPage}+ only` : ""}, so this looks like an outage on
+                    their side, not ours.{f.minPage > 1 ? " Page 1 works, so first-screen share is measured; positions 9+ are reported as not measured." : " These searches are reported as not measured."}
+                  </p>
+                ))}
+              </div>
             )}
             <div className="pipe-actions">
               <button type="button" className="btn primary" disabled={busy} onClick={() => act("start")}>{s.pages?.stored ? "Run now" : "Start crawl"}</button>
@@ -174,7 +198,7 @@ export default function CrawlPanel({ initial, compact = false }) {
         {mounted && s.history.length > 0 && (
           <div className="scroll">
             <table className="runs">
-              <thead><tr><th>Run</th><th>How</th><th>Outcome</th><th className="num">Took</th><th className="num">Fetched</th><th className="num">Skipped</th></tr></thead>
+              <thead><tr><th>Run</th><th>How</th><th>Outcome</th><th className="num">Took</th><th className="num">Ok / tried</th><th className="num">Skipped</th></tr></thead>
               <tbody>
                 {s.history.slice(0, 5).map((r) => (
                   <tr key={r.startedAt}>
@@ -182,7 +206,7 @@ export default function CrawlPanel({ initial, compact = false }) {
                     <td className="muted">{r.trigger === "schedule" ? `daily ${s.schedule.at}` : "manual"}</td>
                     <td><span className={`badge ${r.outcome}`}>{OUTCOME[r.outcome]}</span></td>
                     <td className="num">{r.endedAt ? dur((Date.parse(r.endedAt) - Date.parse(r.startedAt)) / 1000) : "…"}</td>
-                    <td className="num">{r.fetched != null ? n(r.fetched) : "…"}</td>
+                    <td className="num">{r.fetched == null ? "…" : r.tried != null ? `${n(r.fetched)} / ${n(r.tried)}` : n(r.fetched)}</td>
                     <td className="num">{n(r.storedBefore)}</td>
                   </tr>
                 ))}

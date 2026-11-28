@@ -1,11 +1,12 @@
 """Copy this project's Claude Code transcripts here, with secrets redacted.
 
     python chat-logs/export.py
+    python chat-logs/export.py --cut "some message"   leave out everything from the user message containing it
 
 Writes <session>.jsonl (the full raw transcript) and <session>.md (just the conversation:
 user messages, assistant text, and the tool calls made) for every session in this project.
 """
-import json, re
+import argparse, json, re
 from pathlib import Path
 
 SRC = Path.home() / ".claude" / "projects" / "C--Users-ayush-Desktop-Netr-Assessment"
@@ -40,8 +41,30 @@ def text_of(content):
     return "\n\n".join(out)
 
 
+def is_user_text(e, needle):
+    """the user's message, or the app's record of it being queued (logged just before the message)"""
+    if e.get("type") == "queue-operation":
+        return needle in str(e.get("content", ""))
+    msg = e.get("message") or {}
+    return e.get("type") == "user" and msg.get("role") == "user" and needle in text_of(msg.get("content"))
+
+
+args = argparse.ArgumentParser()
+args.add_argument("--cut", help="drop each session from the first user message containing this text onward")
+args = args.parse_args()
+
 for f in sorted(SRC.glob("*.jsonl")):
-    raw = redact(f.read_text(encoding="utf-8"))
+    lines = f.read_text(encoding="utf-8").splitlines()
+    if args.cut:
+        for i, line in enumerate(lines):
+            try:
+                if is_user_text(json.loads(line), args.cut):
+                    print(f"{f.stem}: cut at line {i + 1} of {len(lines)}")
+                    lines = lines[:i]
+                    break
+            except json.JSONDecodeError:
+                pass
+    raw = redact("\n".join(lines) + "\n")
     (OUT / f.name).write_text(raw, encoding="utf-8")
     md = [f"# Claude Code session {f.stem}\n"]
     for line in raw.splitlines():
