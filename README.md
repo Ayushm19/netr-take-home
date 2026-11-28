@@ -2,6 +2,8 @@
 
 Two parts, one web app that shows both.
 
+Netr's brief, `BACKGROUND.md` and `QUICKSHELF_API.md` are left out on purpose (they're Netr's); the mock is included because everything runs against it.
+
 | The brief asks for | Where it is |
 |---|---|
 | **Part 1:** Zepto CSV, code, raw responses, half-page write-up | [`zepto/`](zepto/): [CSV](zepto/zepto_search.csv), [crawler](zepto/crawl_zepto.py), [samples](zepto/samples/), [write-up](zepto/README.md) |

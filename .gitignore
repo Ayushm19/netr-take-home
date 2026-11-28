@@ -10,3 +10,8 @@ web/.next/
 zepto/session.json
 zepto/raw/
 !web/data/snapshot.db
+
+# Netr's own brief files: kept locally, not published
+/Founding Engineer take-home*.docx
+/BACKGROUND.md
+/QUICKSHELF_API.md
