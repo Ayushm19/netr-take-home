@@ -22,7 +22,7 @@ in a real browser. Two ways to get one:
               and paste it into zepto/session.json. When it expires the crawler stops and says so.
 Either way the data itself comes from direct API calls, never from the page.
 """
-import argparse, csv, datetime as dt, json, random, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, csv, datetime as dt, json, random, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -56,13 +56,19 @@ def browser_session(path, show=False):
     except ImportError:
         sys.exit("--browser needs Playwright: pip install playwright  (it drives your installed Chrome; no download)")
     need = {"aws-waf-token", "XSRF-TOKEN", "csrfSecret", "device_id", "session_id"}
-    with sync_playwright() as p:
+    with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         # A normal (not headless) Chrome: Zepto refuses headless Chrome. Unless asked to show it, the
         # window opens off-screen so nothing pops up; what Zepto sees is the same Chrome either way.
-        browser = p.chromium.launch(channel="chrome", headless=False,
-                                    args=[] if show else ["--window-position=-32000,-32000"])
-        ctx = browser.new_context()
-        page = ctx.new_page()
+        # One window only, in a fresh empty profile: a second window (browser.new_context()) ignores
+        # --window-position and lands on screen.
+        browser = ctx = p.chromium.launch_persistent_context(
+            profile, channel="chrome", headless=False, no_viewport=True,
+            args=[] if show else ["--window-position=-32000,-32000"])
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        if not show:  # and in case Chrome pulled it back onto a screen anyway
+            cdp = ctx.new_cdp_session(page)
+            win = cdp.send("Browser.getWindowForTarget")["windowId"]
+            cdp.send("Browser.setWindowBounds", {"windowId": win, "bounds": {"left": -32000, "top": -32000}})
         page.goto("https://www.zepto.com/", wait_until="domcontentloaded", timeout=60_000)
         jar, reloaded, deadline = {}, False, time.time() + 60
         while time.time() < deadline:
